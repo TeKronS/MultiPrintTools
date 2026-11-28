@@ -136,22 +136,50 @@ const BASE_EXPORT_WIDTH = 1920;
 
 type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
 
-function getJustifiedLayout(imgs: CollageImage[]): CellLayout[] {
+/**
+ * Calculates a layout that respects crop aspect ratios and distributes space evenly.
+ */
+function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number): CellLayout[] {
   if (imgs.length === 0) return [];
   
+  // Calculate aspect ratio of each cropped area
   const croppedAspects = imgs.map(img => {
     const cropW = (img.crop.width / 100) * img.aspectRatio;
     const cropH = (img.crop.height / 100) * 1;
     return cropW / cropH;
   });
 
-  const totalAspect = croppedAspects.reduce((acc, a) => acc + a, 0);
+  // Start by trying to fit all images at the full height of the section
+  let totalWidthAtFullHeight = croppedAspects.reduce((sum, ar) => sum + (ar * containerHeight), 0);
   
-  let currentX = 0;
+  let finalHeight = containerHeight;
+  let itemWidths = croppedAspects.map(ar => ar * containerHeight);
+
+  // If they don't fit width-wise, scale everything down proportionally
+  if (totalWidthAtFullHeight > containerWidth) {
+    const scale = containerWidth / totalWidthAtFullHeight;
+    finalHeight = containerHeight * scale;
+    itemWidths = itemWidths.map(w => w * scale);
+    totalWidthAtFullHeight = containerWidth;
+  }
+
+  // Distribution (space-evenly)
+  const remainingWidth = containerWidth - totalWidthAtFullHeight;
+  const numGaps = imgs.length + 1;
+  const gapSize = remainingWidth / numGaps;
+  
+  // Vertical centering within section
+  const yOffset = (containerHeight - finalHeight) / 2;
+
+  let currentX = gapSize;
   return imgs.map((_, i) => {
-    const w = (croppedAspects[i] / totalAspect) * 100;
-    const layout = { x: currentX, y: 0, w: w, h: 100 };
-    currentX += w;
+    const layout = {
+      x: (currentX / containerWidth) * 100,
+      y: (yOffset / containerHeight) * 100,
+      w: (itemWidths[i] / containerWidth) * 100,
+      h: (finalHeight / containerHeight) * 100
+    };
+    currentX += itemWidths[i] + gapSize;
     return layout;
   });
 }
@@ -454,34 +482,46 @@ export default function CollageEditor() {
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
         if (sImgs.length === 0) continue;
+        
         const sTop = (section.top / 100) * canvas.height;
         const sHeight = (section.height / 100) * canvas.height;
         const sWidth = canvas.width;
-        const justifiedLayout = getJustifiedLayout(sImgs);
+        
+        // Use relative height based on AR to calculate smart layout
+        const relativeH = (section.height / 100) * (100 / aspectRatio.ratio);
+        const justifiedLayout = getSmartLayout(sImgs, 100, relativeH);
 
         for (let i = 0; i < sImgs.length; i++) {
           const imgData = sImgs[i];
           const layout = justifiedLayout[i];
+          
+          // Map relative layout to actual pixel canvas coordinates
           const cellX = (layout.x / 100) * sWidth + pad;
-          const cellY = sTop + (layout.y / 100) * sHeight + pad;
+          const cellY = sTop + (layout.y / (section.height / 100)) * (sHeight / (100 / aspectRatio.ratio)) * 100 + pad;
           const cellW = (layout.w / 100) * sWidth - (pad * 2);
-          const cellH = (layout.h / 100) * sHeight - (pad * 2);
+          const cellH = (layout.h / (section.height / 100)) * (sHeight / (100 / aspectRatio.ratio)) * 100 - (pad * 2);
+          
           if (cellW <= 0 || cellH <= 0) continue;
+          
           const img = new window.Image();
           img.src = imgData.url;
           await new Promise(r => img.onload = r);
+          
           ctx.save();
           ctx.beginPath();
           ctx.rect(cellX, cellY, cellW, cellH);
           ctx.clip();
+          
           const sx = (imgData.crop.x / 100) * img.width;
           const sy = (imgData.crop.y / 100) * img.height;
           const sw = (imgData.crop.width / 100) * img.width;
           const sh = (imgData.crop.height / 100) * img.height;
+          
           ctx.drawImage(img, sx, sy, sw, sh, cellX, cellY, cellW, cellH);
           ctx.restore();
         }
       }
+      
       const link = document.createElement('a');
       link.download = `CollageRapido_${Date.now()}.jpg`;
       link.href = canvas.toDataURL('image/jpeg', 0.95);
@@ -715,7 +755,10 @@ export default function CollageEditor() {
             {sectionsLayout.map((section, idx) => {
               const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
               const isActive = activeSection === section.id;
-              const justifiedLayout = getJustifiedLayout(sectionImages);
+              
+              // Calculate accurate height for layout using current aspect ratio
+              const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
+              const justifiedLayout = getSmartLayout(sectionImages, 100, sectionHeightRelative);
               
               return (
                 <div 
@@ -737,6 +780,11 @@ export default function CollageEditor() {
                       {sectionImages.map((img, i) => {
                         const layout = justifiedLayout[i];
                         const pad = spacing * PX_PER_CM_PREVIEW;
+                        
+                        // Map the relative height to parent height percentage
+                        const mappedY = (layout.y / sectionHeightRelative) * (section.height);
+                        const mappedH = (layout.h / sectionHeightRelative) * (section.height);
+
                         return (
                           <div 
                             key={img.id} 
@@ -746,7 +794,13 @@ export default function CollageEditor() {
                               "absolute overflow-hidden group/img transition-all", 
                               editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20"
                             )} 
-                            style={{ left: `${layout.x}%`, top: `${layout.y}%`, width: `${layout.w}%`, height: `${layout.h}%`, padding: `${pad}px` }} 
+                            style={{ 
+                              left: `${layout.x}%`, 
+                              top: `${layout.y}%`, // Use local percentage for simplified CSS
+                              width: `${layout.w}%`, 
+                              height: `${layout.h}%`, 
+                              padding: `${pad}px` 
+                            }} 
                             onClick={(e) => { 
                               if (editMode === 'adjust') {
                                 e.stopPropagation();
@@ -758,9 +812,16 @@ export default function CollageEditor() {
                               <img 
                                 src={img.url} 
                                 alt="" 
-                                className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-105" 
+                                className="w-full h-full object-cover transition-transform duration-500" 
                                 style={{ 
                                   objectPosition: `${img.crop.x}% ${img.crop.y}%`,
+                                  // We ensure exact crop visibility by mapping dimensions
+                                  width: `${(100 / img.crop.width) * 100}%`,
+                                  height: `${(100 / img.crop.height) * 100}%`,
+                                  maxWidth: 'none',
+                                  position: 'absolute',
+                                  left: `-${(img.crop.x / img.crop.width) * 100}%`,
+                                  top: `-${(img.crop.y / img.crop.height) * 100}%`
                                 }} 
                                 draggable={false} 
                               />
@@ -810,7 +871,8 @@ export default function CollageEditor() {
                 </div>
              </div>
              <Button className="w-full h-14 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95 text-xs uppercase tracking-widest" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
-              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t.exportJpg}
+              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {t.exportJpg}
             </Button>
           </div>
         </aside>
@@ -936,4 +998,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
