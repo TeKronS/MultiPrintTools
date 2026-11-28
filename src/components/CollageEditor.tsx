@@ -28,6 +28,7 @@ import {
   Maximize2,
   LayoutGrid,
   ChevronUp,
+  ChevronDown as ChevronDownIcon,
   ChevronRight,
   ChevronLeft as ChevronLeftIcon,
   Info
@@ -176,7 +177,7 @@ export default function CollageEditor() {
   const [images, setImages] = useState<CollageImage[]>([]);
   const [activeSection, setActiveSection] = useState(1);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
-  const [spacing, setSpacing] = useState(0.1); // Default to 0.1 cm
+  const [spacing, setSpacing] = useState(0.1); 
   const [bgColor, setBgColor] = useState('#ffffff');
   const [activeGradient, setActiveGradient] = useState('none');
   
@@ -507,9 +508,9 @@ export default function CollageEditor() {
                         <Button size="icon" variant={col.type === 'image' ? 'default' : 'ghost'} className="h-6 w-6 rounded-sm" onClick={() => updateHeaderColumn(col.id, { type: 'image' })}><ImageIcon className="h-3 w-3"/></Button>
                       </div>
                       <div className="flex gap-1">
-                        <Button size="icon" variant={col.align === 'left' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.id, { align: 'left' })}><AlignLeft className="h-2.5 w-2.5"/></Button>
-                        <Button size="icon" variant={col.align === 'center' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.id, { align: 'center' })}><AlignCenter className="h-2.5 w-2.5"/></Button>
-                        <Button size="icon" variant={col.align === 'right' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.id, { align: 'right' })}><AlignRight className="h-2.5 w-2.5"/></Button>
+                        <Button size="icon" variant={col.align === 'left' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.align === 'left' ? { align: 'center' } : { align: 'left' })}><AlignLeft className="h-2.5 w-2.5"/></Button>
+                        <Button size="icon" variant={col.align === 'center' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.align === 'center' ? { align: 'left' } : { align: 'center' })}><AlignCenter className="h-2.5 w-2.5"/></Button>
+                        <Button size="icon" variant={col.align === 'right' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.align === 'right' ? { align: 'center' } : { align: 'right' })}><AlignRight className="h-2.5 w-2.5"/></Button>
                       </div>
                    </div>
                    {col.type === 'text' ? (
@@ -735,7 +736,7 @@ export default function CollageEditor() {
                       </div>
                       <div className="absolute top-1/2 -translate-y-1/2 right-2 flex flex-col items-center gap-0.5 opacity-0 group-hover/splitter:opacity-100 transition-opacity">
                          <ChevronUp className="h-2 w-2 text-primary" />
-                         <ChevronDown className="h-2 w-2 text-primary" />
+                         <ChevronDownIcon className="h-2 w-2 text-primary" />
                       </div>
                     </div>
                   )}
@@ -751,13 +752,21 @@ export default function CollageEditor() {
         </aside>
 
         {!showConfig && (
-          <div className="lg:hidden fixed bottom-6 left-6 right-6 z-[100] flex gap-3 pointer-events-auto justify-end">
+          <div className="lg:hidden fixed bottom-6 right-6 z-[100] flex gap-3 pointer-events-auto justify-end">
             <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
               <Button size="icon" className="h-14 w-14 shrink-0 rounded-full shadow-2xl bg-slate-800 text-white hover:bg-slate-900 transition-all active:scale-95 border-4 border-white" onClick={() => setIsMenuOpen(true)}><Settings2 className="h-6 w-6" /></Button>
               <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col z-[200]" onOpenAutoFocus={(e) => e.preventDefault()}>
                 <SheetHeader className="sr-only"><SheetTitle>Ajustes</SheetTitle></SheetHeader>
                 <div className="p-4 bg-primary/5 border-b shrink-0"><Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{isExporting ? "..." : t.exportJpg}</Button></div>
                 <div className="flex-1 overflow-y-auto relative">{renderSidebarControls()}</div>
+                
+                <Button 
+                  size="icon" 
+                  className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-2xl bg-slate-800 text-white z-[210] border-4 border-white animate-in fade-in zoom-in-95 duration-200"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  <Settings2 className="h-6 w-6" />
+                </Button>
               </SheetContent>
             </Sheet>
           </div>
