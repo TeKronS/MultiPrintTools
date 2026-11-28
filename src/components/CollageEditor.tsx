@@ -136,38 +136,29 @@ const BASE_EXPORT_WIDTH = 1920;
 
 type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
 
-function getMosaicLayout(count: number, sectionRatio: number): CellLayout[] {
-  if (count <= 1) return [{ x: 0, y: 0, w: 100, h: 100 }];
+/**
+ * Calcula un layout justificado donde el ancho de cada celda depende de su proporción de recorte.
+ * Esto evita estiramientos y asegura que todas las imágenes llenen el ancho de la sección.
+ */
+function getJustifiedLayout(imgs: CollageImage[]): CellLayout[] {
+  if (imgs.length === 0) return [];
   
-  let bestCols = 1;
-  let bestRows = count;
-  let minAspectDiff = Infinity;
+  // Calculamos la proporción de recorte actual de cada imagen
+  const croppedAspects = imgs.map(img => {
+    const cropW = (img.crop.width / 100) * img.aspectRatio;
+    const cropH = (img.crop.height / 100) * 1;
+    return cropW / cropH;
+  });
 
-  for (let c = 1; c <= count; c++) {
-    const r = Math.ceil(count / c);
-    const cellW = 100 / c;
-    const cellH = 100 / r;
-    const cellRatio = (sectionRatio * cellW) / cellH;
-    const diff = Math.abs(Math.log(cellRatio / 1)); 
-    if (diff < minAspectDiff) {
-      minAspectDiff = diff;
-      bestCols = c;
-      bestRows = r;
-    }
-  }
-
-  const cellW = 100 / bestCols;
-  const cellH = 100 / bestRows;
-  const layouts: CellLayout[] = [];
-  for (let i = 0; i < count; i++) {
-    layouts.push({ 
-      x: (i % bestCols) * cellW, 
-      y: Math.floor(i / bestCols) * cellH, 
-      w: cellW, 
-      h: cellH 
-    });
-  }
-  return layouts;
+  const totalAspect = croppedAspects.reduce((acc, a) => acc + a, 0);
+  
+  let currentX = 0;
+  return imgs.map((_, i) => {
+    const w = (croppedAspects[i] / totalAspect) * 100;
+    const layout = { x: currentX, y: 0, w: w, h: 100 };
+    currentX += w;
+    return layout;
+  });
 }
 
 export default function CollageEditor() {
@@ -202,7 +193,7 @@ export default function CollageEditor() {
   const [isDraggingHeaderHeightSplitter, setIsDraggingHeaderHeightSplitter] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
-  // Drag states for images and crop
+  // Drag states for crop
   const [draggingImageId, setDraggingImageId] = useState<string | null>(null);
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [cropDragType, setCropDragType] = useState<'move' | 'nw' | 'ne' | 'sw' | 'se' | null>(null);
@@ -282,33 +273,6 @@ export default function CollageEditor() {
     setImages(prev => prev.map(img => img.id === id ? { ...img, crop: { ...img.crop, ...updates } } : img));
   };
 
-  const autoFillSection = (sectionId: number, layouts: CellLayout[], sectionW: number, sectionH: number) => {
-    const sectionImages = images.filter(img => img.sectionId === sectionId).sort((a,b) => a.order - b.order);
-    const updatedImages = images.map(img => {
-      if (img.sectionId !== sectionId) return img;
-      const idx = sectionImages.findIndex(si => si.id === img.id);
-      if (idx === -1) return img;
-      const layout = layouts[idx];
-      const cellRatio = ((layout.w / 100) * sectionW) / ((layout.h / 100) * sectionH);
-      
-      let newW = 100;
-      let newH = 100;
-      let newX = 0;
-      let newY = 0;
-
-      if (img.aspectRatio > cellRatio) {
-        newW = (cellRatio / img.aspectRatio) * 100;
-        newX = (100 - newW) / 2;
-      } else {
-        newH = (img.aspectRatio / cellRatio) * 100;
-        newY = (100 - newH) / 2;
-      }
-
-      return { ...img, crop: { x: newX, y: newY, width: newW, height: newH } };
-    });
-    setImages(updatedImages);
-  };
-
   const sectionsLayout = useMemo(() => {
     const layout = [];
     const baseTop = hasHeader ? headerHeight : 0;
@@ -345,15 +309,15 @@ export default function CollageEditor() {
         next.y = Math.min(Math.max(0, initialCrop.y + dy), 100 - initialCrop.height);
       } else if (cropDragType) {
         if (cropDragType.includes('n')) {
-          const newY = Math.max(0, Math.min(initialCrop.y + dy, initialCrop.y + initialCrop.height - 5));
+          const newY = Math.max(0, Math.min(initialCrop.y + dy, initialCrop.y + initialCrop.height - 2));
           next.height = initialCrop.height - (newY - initialCrop.y); next.y = newY;
         }
-        if (cropDragType.includes('s')) next.height = Math.max(5, Math.min(initialCrop.height + dy, 100 - initialCrop.y));
+        if (cropDragType.includes('s')) next.height = Math.max(2, Math.min(initialCrop.height + dy, 100 - initialCrop.y));
         if (cropDragType.includes('w')) {
-          const newX = Math.max(0, Math.min(initialCrop.x + dx, initialCrop.x + initialCrop.width - 5));
+          const newX = Math.max(0, Math.min(initialCrop.x + dx, initialCrop.x + initialCrop.width - 2));
           next.width = initialCrop.width - (newX - initialCrop.x); next.x = newX;
         }
-        if (cropDragType.includes('e')) next.width = Math.max(5, Math.min(initialCrop.width + dx, 100 - initialCrop.x));
+        if (cropDragType.includes('e')) next.width = Math.max(2, Math.min(initialCrop.width + dx, 100 - initialCrop.x));
       }
       updateImageCrop(adjustingImageId, next);
       return;
@@ -412,14 +376,12 @@ export default function CollageEditor() {
     const targetIdx = direction === 'up' ? index - 1 : index + 1;
     if (targetIdx < 0 || targetIdx >= numSections) return;
 
-    // Swap splits
     const newSplits = [...sectionSplits];
     const tempSplit = newSplits[index];
     newSplits[index] = newSplits[targetIdx];
     newSplits[targetIdx] = tempSplit;
     setSectionSplits(newSplits);
 
-    // Swap image section assignments
     const idA = index + 1;
     const idB = targetIdx + 1;
     setImages(prev => prev.map(img => {
@@ -438,7 +400,6 @@ export default function CollageEditor() {
   const handleImageDrop = (e: React.DragEvent, targetSectionId: number) => {
     if (editMode !== 'move-image' || !draggingImageId) return;
     e.preventDefault();
-    
     setImages(prev => prev.map(img => {
       if (img.id === draggingImageId) {
         return { ...img, sectionId: targetSectionId, order: Date.now() }; 
@@ -508,16 +469,19 @@ export default function CollageEditor() {
         const sTop = (section.top / 100) * canvas.height;
         const sHeight = (section.height / 100) * canvas.height;
         const sWidth = canvas.width;
-        const sRatio = sWidth / sHeight;
-        const mosaic = getMosaicLayout(sImgs.length, sRatio);
+        
+        const justifiedLayout = getJustifiedLayout(sImgs);
+
         for (let i = 0; i < sImgs.length; i++) {
           const imgData = sImgs[i];
-          const layout = mosaic[i];
+          const layout = justifiedLayout[i];
           const cellX = (layout.x / 100) * sWidth + pad;
           const cellY = sTop + (layout.y / 100) * sHeight + pad;
           const cellW = (layout.w / 100) * sWidth - (pad * 2);
           const cellH = (layout.h / 100) * sHeight - (pad * 2);
           
+          if (cellW <= 0 || cellH <= 0) continue;
+
           const img = new window.Image();
           img.src = imgData.url;
           await new Promise(r => img.onload = r);
@@ -554,7 +518,7 @@ export default function CollageEditor() {
         <div className="grid grid-cols-3 gap-2">
           {ASPECT_RATIOS.map(item => (
             <Button 
-              key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 flex-col gap-1 rounded-xl shadow-sm border-2" onClick={() => setAspectRatio(item)}>
+              key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 flex-col gap-1 rounded-xl shadow-md border-2" onClick={() => setAspectRatio(item)}>
               <item.icon className="h-4 w-4" />
               <span className="text-[8px] font-black uppercase">{t[item.label as keyof typeof t]}</span>
             </Button>
@@ -768,17 +732,15 @@ export default function CollageEditor() {
             {sectionsLayout.map((section, idx) => {
               const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
               const isActive = activeSection === section.id;
-              const sectionW_px = 450;
-              const sectionH_px = (section.height / 100) * (450 / aspectRatio.ratio);
-              const sRatio = sectionW_px / sectionH_px;
-              const mosaic = getMosaicLayout(sectionImages.length, sRatio);
+              
+              const justifiedLayout = getJustifiedLayout(sectionImages);
               
               return (
                 <div 
                   key={section.id} 
                   className={cn(
                     "absolute left-0 w-full transition-all cursor-pointer group", 
-                    !showConfig && "border-b border-dashed border-primary/30",
+                    !showConfig && "border-b border-dashed border-primary/20",
                     "hover:bg-primary/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(22,101,52,0.1)]"
                   )} 
                   style={{ top: `${section.top}%`, height: `${section.height}%` }}
@@ -791,7 +753,7 @@ export default function CollageEditor() {
                   ) : (
                     <div className="w-full h-full relative">
                       {sectionImages.map((img, i) => {
-                        const layout = mosaic[i];
+                        const layout = justifiedLayout[i];
                         const pad = spacing * PX_PER_CM_PREVIEW;
                         return (
                           <div 
@@ -831,7 +793,6 @@ export default function CollageEditor() {
                   )}
                   {isActive && editMode === 'none' && !showConfig && (
                     <div className="absolute bottom-3 right-3 flex gap-2 z-40">
-                      {sectionImages.length > 0 && <Button size="icon" variant="secondary" className="h-10 w-10 rounded-full shadow-2xl bg-slate-800 text-white border-4 border-white/20 active:scale-90 hover:scale-110" onClick={(e) => { e.stopPropagation(); autoFillSection(section.id, mosaic, sectionW_px, sectionH_px); }} title="Auto-rellenar"><Maximize2 className="h-5 w-5" /></Button>}
                       <Button size="icon" className="h-10 w-10 rounded-full shadow-2xl bg-primary border-4 border-white/20 active:scale-90 hover:scale-110" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }} title="Añadir fotos"><Plus className="h-5 w-5" /></Button>
                       <input type="file" id={`upload-${section.id}`} multiple accept="image/*" className="hidden" onChange={(e) => handleAddImages(e, section.id)} />
                     </div>
@@ -882,7 +843,7 @@ export default function CollageEditor() {
         <DialogContent className="max-w-4xl w-[95vw] h-[90vh] md:h-auto rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300">
           <DialogHeader className="p-6 bg-primary text-white shrink-0 shadow-xl relative z-10">
              <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3"><Maximize className="h-6 w-6"/> Selección de Área</DialogTitle>
-             <DialogDescription className="text-primary-foreground/90 font-medium">Arrastra los puntos para definir el encuadre perfecto. La imagen se ajustará automáticamente.</DialogDescription>
+             <DialogDescription className="text-primary-foreground/90 font-medium">Define el encuadre exacto. El diseño distribuirá el espacio automáticamente.</DialogDescription>
           </DialogHeader>
           <div className="p-4 md:p-10 flex flex-col md:flex-row gap-10 bg-background overflow-y-auto">
              {currentAdjustingImage && (
@@ -896,7 +857,7 @@ export default function CollageEditor() {
                     <div className="absolute inset-0 bg-black/50 pointer-events-none" />
                     
                     <div 
-                      className="absolute border-4 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move transition-colors hover:border-primary/70" 
+                      className="absolute border-4 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move transition-colors hover:border-primary/70 z-[60]" 
                       style={{ left: `${currentAdjustingImage.crop.x}%`, top: `${currentAdjustingImage.crop.y}%`, width: `${currentAdjustingImage.crop.width}%`, height: `${currentAdjustingImage.crop.height}%` }}
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('move'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
                     >
@@ -904,25 +865,25 @@ export default function CollageEditor() {
                          {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
                       </div>
                       
-                      {/* Interactive Handles */}
-                      <div className="absolute -top-4 -left-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
-                      <div className="absolute -top-4 -right-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-4 -left-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-4 -right-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
+                      {/* Interactive Handles con mayor Z-index */}
+                      <div className="absolute -top-3 -left-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
+                      <div className="absolute -top-3 -right-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
+                      <div className="absolute -bottom-3 -left-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
+                      <div className="absolute -bottom-3 -right-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
                       
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
                         <img src={currentAdjustingImage.url} className="absolute max-w-none" style={{ width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` }} />
                       </div>
                     </div>
                   </div>
                   <div className="w-full md:w-80 flex flex-col gap-8">
-                     <div className="p-6 bg-muted/50 rounded-[2rem] border-2 border-border shadow-inner space-y-6">
-                        <div className="flex items-center gap-2 mb-1"><RotateCcw className="h-5 w-5 text-primary" /><span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Opciones Rápidas</span></div>
-                        <Button variant="outline" className="w-full h-12 rounded-xl bg-background border-2 shadow-md hover:border-primary transition-all active:scale-95 font-bold" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-4 w-4 mr-2" /> Restaurar Imagen</Button>
-                        <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed text-center">Usa los manejadores blancos para encuadrar. Haz clic en "Restaurar" para ver la foto original completa.</p>
+                     <div className="p-6 bg-card rounded-[2rem] border-2 border-border shadow-2xl space-y-6">
+                        <div className="flex items-center gap-2 mb-1"><RotateCcw className="h-5 w-5 text-primary" /><span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Opciones</span></div>
+                        <Button variant="outline" className="w-full h-12 rounded-xl bg-background border-2 shadow-md hover:border-primary transition-all active:scale-95 font-bold" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-4 w-4 mr-2" /> Restaurar Original</Button>
+                        <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed text-center">Ajusta el área para cambiar la forma de la imagen en el collage sin estirarla.</p>
                      </div>
                      <div className="mt-auto pt-6 border-t-2">
-                        <Button variant="ghost" className="w-full h-14 rounded-2xl gap-3 hover:bg-destructive/10 hover:text-destructive transition-all active:scale-95 text-sm font-black uppercase tracking-widest" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
+                        <Button variant="ghost" className="w-full h-14 rounded-2xl gap-3 hover:bg-destructive/10 text-destructive transition-all active:scale-95 text-sm font-black uppercase tracking-widest" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
                            <Trash2 className="h-6 w-6" /> Eliminar Imagen
                         </Button>
                      </div>
@@ -997,3 +958,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
