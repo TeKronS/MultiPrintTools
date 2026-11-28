@@ -38,7 +38,8 @@ import {
   Move,
   Layers,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  RotateCcw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
@@ -593,6 +594,30 @@ export default function CollageEditor() {
           <Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={1} step={0.05} />
         </div>
       </div>
+      <Separator />
+      <Collapsible open={isInfoOpen} onOpenChange={setIsInfoOpen}>
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" className="w-full flex items-center justify-between p-4 bg-primary/5 hover:bg-primary/10 rounded-xl transition-all">
+            <div className="flex items-center gap-2">
+              <Info className="h-4 w-4 text-primary" />
+              <span className="text-[10px] font-black uppercase tracking-widest text-primary">{isInfoOpen ? t.closeInfo : t.learnMore}</span>
+            </div>
+            <ChevronDown className={cn("h-4 w-4 text-primary transition-transform", isInfoOpen ? "rotate-180" : "rotate-0")} />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-4 pt-4 text-left">
+          <div className="space-y-1">
+            <h3 className="text-[10px] font-black text-foreground uppercase">{t.collageSeoTitle}</h3>
+            <p className="text-[10px] text-muted-foreground font-medium leading-tight">{t.collageSeoIntro}</p>
+          </div>
+          <div className="grid gap-2">
+            <div className="p-2 bg-muted/50 border rounded-lg"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature1}</p></div>
+            <div className="p-2 bg-muted/50 border rounded-lg"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature2}</p></div>
+            <div className="p-2 bg-muted/50 border rounded-lg"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature3}</p></div>
+            <div className="p-2 bg-muted/50 border rounded-lg"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature4}</p></div>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 
@@ -684,7 +709,7 @@ export default function CollageEditor() {
               background: activeGradient !== 'none' ? activeGradient : bgColor 
             }}
           >
-            {hasHeader && (
+            {hasHeader && !showConfig && (
               <div className="absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header" style={{ height: `${headerHeight}%` }}>
                 {headerColumns.map((col, idx) => (
                   <div key={col.id} className={cn("h-full flex items-center px-4 relative", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
@@ -758,7 +783,7 @@ export default function CollageEditor() {
                     </div>
                   )}
 
-                  {editMode === 'move-section' && (
+                  {editMode === 'move-section' && !showConfig && (
                     <div className="absolute left-2 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/90 p-1 rounded-lg border shadow-xl">
                       <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'up'); }}><ArrowUp className="h-4 w-4" /></Button>
                       <div className="h-4 flex items-center justify-center"><GripVertical className="h-3 w-3 text-muted-foreground" /></div>
