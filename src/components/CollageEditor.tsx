@@ -137,51 +137,69 @@ const BASE_EXPORT_WIDTH = 1920;
 type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
 
 /**
- * Calculates a layout that respects crop aspect ratios and distributes space evenly.
+ * Advanced Flow Layout with multi-row optimization.
+ * Calculates how many rows are needed to keep images large and professional.
  */
 function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number): CellLayout[] {
   if (imgs.length === 0) return [];
   
-  // Calculate aspect ratio of each cropped area
   const croppedAspects = imgs.map(img => {
     const cropW = (img.crop.width / 100) * img.aspectRatio;
     const cropH = (img.crop.height / 100) * 1;
     return cropW / cropH;
   });
 
-  // Start by trying to fit all images at the full height of the section
-  let totalWidthAtFullHeight = croppedAspects.reduce((sum, ar) => sum + (ar * containerHeight), 0);
-  
-  let finalHeight = containerHeight;
-  let itemWidths = croppedAspects.map(ar => ar * containerHeight);
+  let bestLayout: CellLayout[] = [];
+  let maxMinHeight = 0;
 
-  // If they don't fit width-wise, scale everything down proportionally
-  if (totalWidthAtFullHeight > containerWidth) {
-    const scale = containerWidth / totalWidthAtFullHeight;
-    finalHeight = containerHeight * scale;
-    itemWidths = itemWidths.map(w => w * scale);
-    totalWidthAtFullHeight = containerWidth;
+  // Try different row configurations (1 to 5 rows) and pick the one with largest scale
+  for (let numRows = 1; numRows <= 5; numRows++) {
+    const itemsPerRow = Math.ceil(imgs.length / numRows);
+    const rowHeight = containerHeight / numRows;
+    
+    let currentLayout: CellLayout[] = [];
+    let currentMinHeightInLayout = Infinity;
+
+    for (let r = 0; r < numRows; r++) {
+      const rowStartIdx = r * itemsPerRow;
+      const rowEndIdx = Math.min((r + 1) * itemsPerRow, imgs.length);
+      const rowSize = rowEndIdx - rowStartIdx;
+      
+      if (rowSize <= 0) continue;
+
+      const rowAspects = croppedAspects.slice(rowStartIdx, rowEndIdx);
+      const totalAspect = rowAspects.reduce((a, b) => a + b, 0);
+      
+      let h = containerWidth / totalAspect;
+      if (h > rowHeight) h = rowHeight;
+      
+      currentMinHeightInLayout = Math.min(currentMinHeightInLayout, h);
+
+      const rowW = totalAspect * h;
+      const remainingW = containerWidth - rowW;
+      const gap = remainingW / (rowSize + 1);
+      
+      let currentX = gap;
+      for (let i = 0; i < rowSize; i++) {
+        const itemIdx = rowStartIdx + i;
+        const itemW = rowAspects[i] * h;
+        currentLayout[itemIdx] = {
+          x: (currentX / containerWidth) * 100,
+          y: ((r * rowHeight + (rowHeight - h) / 2) / containerHeight) * 100,
+          w: (itemW / containerWidth) * 100,
+          h: (h / containerHeight) * 100
+        };
+        currentX += itemW + gap;
+      }
+    }
+
+    if (currentMinHeightInLayout > maxMinHeight) {
+      maxMinHeight = currentMinHeightInLayout;
+      bestLayout = [...currentLayout];
+    }
   }
 
-  // Distribution (space-evenly)
-  const remainingWidth = containerWidth - totalWidthAtFullHeight;
-  const numGaps = imgs.length + 1;
-  const gapSize = remainingWidth / numGaps;
-  
-  // Vertical centering within section
-  const yOffset = (containerHeight - finalHeight) / 2;
-
-  let currentX = gapSize;
-  return imgs.map((_, i) => {
-    const layout = {
-      x: (currentX / containerWidth) * 100,
-      y: (yOffset / containerHeight) * 100,
-      w: (itemWidths[i] / containerWidth) * 100,
-      h: (finalHeight / containerHeight) * 100
-    };
-    currentX += itemWidths[i] + gapSize;
-    return layout;
-  });
+  return bestLayout;
 }
 
 export default function CollageEditor() {
@@ -204,6 +222,7 @@ export default function CollageEditor() {
   const [images, setImages] = useState<CollageImage[]>([]);
   const [activeSection, setActiveSection] = useState(1);
   const [spacing, setSpacing] = useState(0.1); 
+  const [borderRadius, setBorderRadius] = useState(0); 
   const [bgColor, setBgColor] = useState('#ffffff');
   const [activeGradient, setActiveGradient] = useState('none');
   
@@ -487,7 +506,6 @@ export default function CollageEditor() {
         const sHeight = (section.height / 100) * canvas.height;
         const sWidth = canvas.width;
         
-        // Use relative height based on AR to calculate smart layout
         const relativeH = (section.height / 100) * (100 / aspectRatio.ratio);
         const justifiedLayout = getSmartLayout(sImgs, 100, relativeH);
 
@@ -495,7 +513,6 @@ export default function CollageEditor() {
           const imgData = sImgs[i];
           const layout = justifiedLayout[i];
           
-          // Map relative layout to actual pixel canvas coordinates
           const cellX = (layout.x / 100) * sWidth + pad;
           const cellY = sTop + (layout.y / (section.height / 100)) * (sHeight / (100 / aspectRatio.ratio)) * 100 + pad;
           const cellW = (layout.w / 100) * sWidth - (pad * 2);
@@ -508,9 +525,27 @@ export default function CollageEditor() {
           await new Promise(r => img.onload = r);
           
           ctx.save();
-          ctx.beginPath();
-          ctx.rect(cellX, cellY, cellW, cellH);
-          ctx.clip();
+          
+          // Draw rounded rectangle path for clipping if radius > 0
+          if (borderRadius > 0) {
+            const r = borderRadius * scale;
+            ctx.beginPath();
+            ctx.moveTo(cellX + r, cellY);
+            ctx.lineTo(cellX + cellW - r, cellY);
+            ctx.quadraticCurveTo(cellX + cellW, cellY, cellX + cellW, cellY + r);
+            ctx.lineTo(cellX + cellW, cellY + cellH - r);
+            ctx.quadraticCurveTo(cellX + cellW, cellY + cellH, cellX + cellW - r, cellY + cellH);
+            ctx.lineTo(cellX + r, cellY + cellH);
+            ctx.quadraticCurveTo(cellX, cellY + cellH, cellX, cellY + cellH - r);
+            ctx.lineTo(cellX, cellY + r);
+            ctx.quadraticCurveTo(cellX, cellY, cellX + r, cellY);
+            ctx.closePath();
+            ctx.clip();
+          } else {
+            ctx.beginPath();
+            ctx.rect(cellX, cellY, cellW, cellH);
+            ctx.clip();
+          }
           
           const sx = (imgData.crop.x / 100) * img.width;
           const sy = (imgData.crop.y / 100) * img.height;
@@ -548,6 +583,22 @@ export default function CollageEditor() {
         </div>
       </div>
       <Separator />
+      
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Maximize className="h-4 w-4 text-primary" />
+          <h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.borderRadius}</h2>
+        </div>
+        <div className="space-y-2">
+          <div className="flex justify-between">
+            <Label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">{t.rounding}</Label>
+            <span className="text-[10px] font-bold">{borderRadius} px</span>
+          </div>
+          <Slider value={[borderRadius]} onValueChange={v => setBorderRadius(v[0])} min={0} max={50} step={1} />
+        </div>
+      </div>
+      <Separator />
+
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2"><AlignLeft className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.header}</h2></div>
@@ -756,7 +807,6 @@ export default function CollageEditor() {
               const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
               const isActive = activeSection === section.id;
               
-              // Calculate accurate height for layout using current aspect ratio
               const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
               const justifiedLayout = getSmartLayout(sectionImages, 100, sectionHeightRelative);
               
@@ -781,10 +831,6 @@ export default function CollageEditor() {
                         const layout = justifiedLayout[i];
                         const pad = spacing * PX_PER_CM_PREVIEW;
                         
-                        // Map the relative height to parent height percentage
-                        const mappedY = (layout.y / sectionHeightRelative) * (section.height);
-                        const mappedH = (layout.h / sectionHeightRelative) * (section.height);
-
                         return (
                           <div 
                             key={img.id} 
@@ -796,7 +842,7 @@ export default function CollageEditor() {
                             )} 
                             style={{ 
                               left: `${layout.x}%`, 
-                              top: `${layout.y}%`, // Use local percentage for simplified CSS
+                              top: `${layout.y}%`,
                               width: `${layout.w}%`, 
                               height: `${layout.h}%`, 
                               padding: `${pad}px` 
@@ -808,14 +854,13 @@ export default function CollageEditor() {
                               }
                             }}
                           >
-                            <div className="w-full h-full relative overflow-hidden bg-muted/20 rounded-lg shadow-inner">
+                            <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
                               <img 
                                 src={img.url} 
                                 alt="" 
                                 className="w-full h-full object-cover transition-transform duration-500" 
                                 style={{ 
                                   objectPosition: `${img.crop.x}% ${img.crop.y}%`,
-                                  // We ensure exact crop visibility by mapping dimensions
                                   width: `${(100 / img.crop.width) * 100}%`,
                                   height: `${(100 / img.crop.height) * 100}%`,
                                   maxWidth: 'none',
@@ -998,3 +1043,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+

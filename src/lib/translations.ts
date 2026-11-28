@@ -89,10 +89,12 @@ export const translations = {
     clearSection: 'Clear Section',
     selectToEdit: 'Click a section to add images',
     exportJpg: 'Export Image',
+    borderRadius: 'Corners',
+    rounding: 'Rounding',
     collageSeoTitle: 'How to create a professional photo collage online?',
     collageSeoIntro: 'Our tool allows you to organize multiple images into high-resolution mosaics with total privacy. Ideal for social media and portfolios.',
     collageSeoFeature1: 'Dynamic Layouts: Smart grids that adapt to the number of images to maximize visibility.',
-    collageSeoFeature2: 'Custom Sections: Divide your collage into up to 4 independent areas with adjustable sliders.',
+    collageSeoFeature2: 'Custom Sections: Divide your collage into up to 10 independent areas with adjustable sliders.',
     collageSeoFeature3: 'Modular Header: Add titles and logos with independent alignment for a professional touch.',
     collageSeoFeature4: 'Local Processing: Your photos never leave your device, ensuring 100% privacy.',
     // Image to PDF
@@ -347,10 +349,12 @@ export const translations = {
     clearSection: 'Limpiar Sección',
     selectToEdit: 'Toca una sección para añadir imágenes',
     exportJpg: 'Exportar Imagen',
+    borderRadius: 'Bordes',
+    rounding: 'Redondeo',
     collageSeoTitle: '¿Cómo crear un collage de fotos profesional online?',
     collageSeoIntro: 'Nuestra herramienta te permite organizar múltiples imágenes en mosaicos de alta resolución con total privacidad. Ideal para redes sociales y portafolios.',
     collageSeoFeature1: 'Diseños Dinámicos: Rejillas inteligentes que se adaptan al número de imágenes para maximizar la visibilidad.',
-    collageSeoFeature2: 'Secciones Personalizadas: Divide tu collage en hasta 4 áreas independientes con deslizadores ajustables.',
+    collageSeoFeature2: 'Secciones Personalizadas: Divide tu collage en hasta 10 áreas independientes con deslizadores ajustables.',
     collageSeoFeature3: 'Cabecera Modular: Añade títulos y logos con alineación independiente para un toque profesional.',
     collageSeoFeature4: 'Procesamiento Local: Tus fotos nunca salen de tu dispositivo, garantizando un 100% de privacidad.',
     // Image to PDF
@@ -491,7 +495,7 @@ export const translations = {
     resizerSeoTitle: 'Redimensionador de Imágenes Profesional para Impresión',
     resizerSeoIntro: 'Prepara tus fotos para impresión de gran formato. Ajusta los DPI y las dimensiones físicas (cm/pulgadas) sin perder calidad.',
     resizerSeoStep1Title: 'Alta Resolución',
-    resizerSeoStep1Desc: 'Convierte cualquier imagen a 300 DPI (Calidad Profesional) para asegurar nitidez en impresiones físicas y banners.',
+    resizerStep1Desc: 'Convierte cualquier imagen a 300 DPI (Calidad Profesional) para asegurar nitidez en impresiones físicas y banners.',
     resizerSeoStep2Title: 'Medidas Exactas',
     resizerSeoStep2Desc: 'Define el tamaño exacto en centímetros para murales, carteles o gigantografías. Nosotros hacemos los cálculos por ti.',
     resizerSeoStep3Title: 'Control de Formato',
@@ -521,4 +525,5 @@ export const translations = {
     contactButton: 'Ver Portafolio del Desarrollador'
   }
 };
+
 
