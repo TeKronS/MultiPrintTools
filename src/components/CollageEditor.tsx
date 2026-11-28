@@ -3,7 +3,6 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { 
   ChevronLeft, 
@@ -555,7 +554,7 @@ export default function CollageEditor() {
         <div className="grid grid-cols-3 gap-2">
           {ASPECT_RATIOS.map(item => (
             <Button 
-              key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 flex-col gap-1 rounded-xl shadow-sm" onClick={() => setAspectRatio(item)}>
+              key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 flex-col gap-1 rounded-xl shadow-sm border-2" onClick={() => setAspectRatio(item)}>
               <item.icon className="h-4 w-4" />
               <span className="text-[8px] font-black uppercase">{t[item.label as keyof typeof t]}</span>
             </Button>
@@ -572,8 +571,8 @@ export default function CollageEditor() {
           <div className="space-y-3 bg-muted/50 p-3 rounded-xl shadow-inner border border-border/50">
              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-muted-foreground">Altura Cabecera</Label><Slider value={[headerHeight]} onValueChange={v => setHeaderHeight(v[0])} min={5} max={40} /></div>
              {headerColumns.map((col) => (
-                <div key={col.id} className="p-2 bg-background rounded-lg border border-border shadow-sm space-y-2 relative group">
-                   <button onClick={() => setHeaderColumns(prev => prev.filter(c => c.id !== col.id))} className="absolute -top-1 -right-1 w-4 h-4 bg-destructive text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"><X className="h-2 w-2"/></button>
+                <div key={col.id} className="p-2 bg-background rounded-lg border-2 border-border shadow-md space-y-2 relative group">
+                   <button onClick={() => setHeaderColumns(prev => prev.filter(c => c.id !== col.id))} className="absolute -top-1 -right-1 w-5 h-5 bg-destructive text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 shadow-lg"><X className="h-2.5 w-2.5"/></button>
                    <div className="flex items-center justify-between gap-2">
                       <div className="flex gap-1 bg-muted p-0.5 rounded-md">
                         <Button size="icon" variant={col.type === 'text' ? 'default' : 'ghost'} className="h-6 w-6 rounded-sm" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, type: 'text', content: 'TEXTO'} : c))}><Type className="h-3 w-3"/></Button>
@@ -586,13 +585,13 @@ export default function CollageEditor() {
                       </div>
                    </div>
                    {col.type === 'text' ? (
-                     <Input placeholder="Texto..." value={col.content} onChange={e => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, content: e.target.value} : c))} className="h-7 text-[10px] font-bold" />
+                     <Input placeholder="Texto..." value={col.content} onChange={e => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, content: e.target.value} : c))} className="h-8 text-[10px] font-bold border-2" />
                    ) : (
                      <div className="space-y-2">
                        {col.content ? (
-                         <div className="relative w-full aspect-video rounded border overflow-hidden bg-muted shadow-inner"><img src={col.content} className="w-full h-full object-contain" alt="H" /><button className="absolute top-1 right-1 h-5 w-5 bg-destructive text-white rounded-full flex items-center justify-center shadow-md" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, content: ''} : c))}><X className="h-3 w-3"/></button></div>
+                         <div className="relative w-full aspect-video rounded-lg border-2 overflow-hidden bg-muted shadow-inner"><img src={col.content} className="w-full h-full object-contain" alt="H" /><button className="absolute top-1 right-1 h-6 w-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, content: ''} : c))}><X className="h-3.5 w-3.5"/></button></div>
                        ) : (
-                         <Button variant="outline" className="w-full h-7 text-[9px] font-black border-dashed rounded-lg shadow-sm" onClick={() => document.getElementById(`header-img-${col.id}`)?.click()}>Subir Logo</Button>
+                         <Button variant="outline" className="w-full h-8 text-[9px] font-black border-dashed border-2 rounded-xl shadow-sm" onClick={() => document.getElementById(`header-img-${col.id}`)?.click()}>Subir Logo</Button>
                        )}
                        <input type="file" id={`header-img-${col.id}`} accept="image/*" className="hidden" onChange={(e) => {
                          const file = e.target.files?.[0];
@@ -602,7 +601,7 @@ export default function CollageEditor() {
                    )}
                 </div>
              ))}
-             <Button variant="outline" className="w-full h-8 text-[9px] font-black border-dashed gap-1 rounded-xl shadow-sm" onClick={() => setHeaderColumns(prev => [...prev, { id: Math.random().toString(36).substring(2,9), type: 'text', content: 'Nuevo', align: 'center', weight: 100 / (prev.length + 1) }])}><Plus className="h-3 w-3" />Añadir Columna</Button>
+             <Button variant="outline" className="w-full h-9 text-[9px] font-black border-dashed border-2 gap-1 rounded-xl shadow-md hover:border-primary transition-colors" onClick={() => setHeaderColumns(prev => [...prev, { id: Math.random().toString(36).substring(2,9), type: 'text', content: 'Nuevo', align: 'center', weight: 100 / (prev.length + 1) }])}><Plus className="h-3 w-3" />Añadir Columna</Button>
           </div>
         )}
       </div>
@@ -610,7 +609,7 @@ export default function CollageEditor() {
       <div className="space-y-4">
         <div className="flex items-center gap-2"><GripVertical className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.sections}</h2></div>
         <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-          <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-sm"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md"><SelectValue /></SelectTrigger>
           <SelectContent className="z-[1001]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
         </Select>
       </div>
@@ -619,11 +618,11 @@ export default function CollageEditor() {
         <div className="flex items-center gap-2"><Palette className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.background}</h2></div>
         <div className="flex flex-wrap gap-2">
           {COLORS.map(c => (
-            <button key={c} className={cn("w-6 h-6 rounded-full border border-border shadow-sm transition-all active:scale-90", bgColor === c && "ring-2 ring-primary")} style={{ backgroundColor: c }} onClick={() => { setBgColor(c); setActiveGradient('none'); }} />
+            <button key={c} className={cn("w-7 h-7 rounded-full border-2 border-border shadow-md transition-all active:scale-90 hover:scale-110", bgColor === c && "ring-2 ring-primary")} style={{ backgroundColor: c }} onClick={() => { setBgColor(c); setActiveGradient('none'); }} />
           ))}
         </div>
         <Select value={activeGradient} onValueChange={setActiveGradient}>
-          <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-sm"><SelectValue placeholder="Degradados" /></SelectTrigger>
+          <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md"><SelectValue placeholder="Degradados" /></SelectTrigger>
           <SelectContent className="z-[1001]">{GRADIENTS.map(g => <SelectItem key={g.name} value={g.value} className="font-bold">{g.name}</SelectItem>)}</SelectContent>
         </Select>
         <div className="space-y-2 pt-2">
@@ -634,7 +633,7 @@ export default function CollageEditor() {
       <Separator />
       <Collapsible open={isInfoOpen} onOpenChange={setIsInfoOpen}>
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="w-full flex items-center justify-between p-4 bg-primary/5 hover:bg-primary/10 rounded-xl transition-all shadow-sm">
+          <Button variant="ghost" className="w-full flex items-center justify-between p-4 bg-primary/5 hover:bg-primary/10 rounded-xl transition-all shadow-md">
             <div className="flex items-center gap-2">
               <Info className="h-4 w-4 text-primary" />
               <span className="text-[10px] font-black uppercase tracking-widest text-primary">{isInfoOpen ? t.closeInfo : t.learnMore}</span>
@@ -648,10 +647,10 @@ export default function CollageEditor() {
             <p className="text-[10px] text-muted-foreground font-medium leading-tight">{t.collageSeoIntro}</p>
           </div>
           <div className="grid gap-2">
-            <div className="p-2 bg-muted/50 border rounded-lg shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature1}</p></div>
-            <div className="p-2 bg-muted/50 border rounded-lg shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature2}</p></div>
-            <div className="p-2 bg-muted/50 border rounded-lg shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature3}</p></div>
-            <div className="p-2 bg-muted/50 border rounded-lg shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature4}</p></div>
+            <div className="p-3 bg-muted/50 border rounded-xl shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature1}</p></div>
+            <div className="p-3 bg-muted/50 border rounded-xl shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature2}</p></div>
+            <div className="p-3 bg-muted/50 border rounded-xl shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature3}</p></div>
+            <div className="p-3 bg-muted/50 border rounded-xl shadow-inner"><p className="text-[9px] text-muted-foreground leading-tight">{t.collageSeoFeature4}</p></div>
           </div>
         </CollapsibleContent>
       </Collapsible>
@@ -659,11 +658,11 @@ export default function CollageEditor() {
   );
 
   const renderModeToolbar = () => (
-    <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-md border-t-2 border-border p-3 px-6 flex items-center justify-between z-[100] shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.15)]">
+    <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-md border-t-2 border-border p-3 px-6 flex items-center justify-between z-[100] shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.15)] animate-in slide-in-from-bottom duration-300">
       <div className="flex-1 flex justify-center gap-2 md:gap-8">
         <Button 
           variant={editMode === 'adjust' ? 'default' : 'ghost'} 
-          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-sm active:scale-95"
+          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent data-[state=active]:border-primary"
           onClick={() => setEditMode(editMode === 'adjust' ? 'none' : 'adjust')}
         >
           <Pencil className="h-5 w-5" />
@@ -671,7 +670,7 @@ export default function CollageEditor() {
         </Button>
         <Button 
           variant={editMode === 'move-image' ? 'default' : 'ghost'} 
-          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-sm active:scale-95"
+          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent"
           onClick={() => setEditMode(editMode === 'move-image' ? 'none' : 'move-image')}
         >
           <Move className="h-5 w-5" />
@@ -679,7 +678,7 @@ export default function CollageEditor() {
         </Button>
         <Button 
           variant={editMode === 'move-section' ? 'default' : 'ghost'} 
-          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-sm active:scale-95"
+          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent"
           onClick={() => setEditMode(editMode === 'move-section' ? 'none' : 'move-section')}
         >
           <Layers className="h-5 w-5" />
@@ -688,18 +687,18 @@ export default function CollageEditor() {
       </div>
       <div className="flex gap-2">
         <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-          <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-2 border-white/10" onClick={() => setIsMenuOpen(true)}>
+          <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-white/20 active:scale-95" onClick={() => setIsMenuOpen(true)}>
             <Settings2 className="h-6 w-6" />
           </Button>
           <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 overflow-hidden flex flex-col z-[200]">
             <SheetHeader className="sr-only"><SheetTitle>Ajustes</SheetTitle></SheetHeader>
             <div className="p-4 bg-primary/5 border-b shrink-0 flex items-center justify-between">
                <h2 className="text-sm font-black uppercase tracking-widest text-primary">Ajustes Técnicos</h2>
-               <Button variant="ghost" size="icon" className="rounded-full shadow-sm" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
+               <Button variant="ghost" size="icon" className="rounded-full shadow-md bg-white" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
             </div>
             <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
             <div className="p-6 border-t bg-muted/50">
-              <Button className="w-full h-12 bg-primary text-white font-black rounded-xl shadow-xl gap-2 active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+              <Button className="w-full h-12 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
                 {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 {t.exportJpg}
               </Button>
@@ -718,18 +717,18 @@ export default function CollageEditor() {
     <div className="flex flex-col h-screen bg-background font-body overflow-hidden transition-colors duration-300" onMouseMove={handleGlobalMouseMove} onMouseUp={handleGlobalMouseUp}>
       <header className="h-16 shrink-0 border-b border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-6 z-50">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="sm" className="gap-2 font-bold text-muted-foreground px-2 hover:bg-muted" onClick={handleHomeClick}>
+          <Button variant="ghost" size="sm" className="gap-2 font-bold text-muted-foreground px-2 hover:bg-muted rounded-xl" onClick={handleHomeClick}>
             <ChevronLeft className="h-4 w-4" />
             <span className="hidden sm:inline text-xs">Inicio</span>
           </Button>
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 relative rounded-lg overflow-hidden border bg-white dark:bg-slate-200 shadow-sm"><Image src={logo} alt="Logo" fill className="object-contain" /></div>
+            <div className="w-8 h-8 relative rounded-lg overflow-hidden border-2 bg-white dark:bg-slate-200 shadow-md"><Image src={logo} alt="Logo" fill className="object-contain" /></div>
             <h1 className="text-xl font-headline font-black tracking-tighter text-primary uppercase">{t.collageTitle}</h1>
           </div>
         </div>
         <div className="flex items-center gap-4">
           <ThemeToggle /><LanguageSelector language={lang} setLanguage={setLang} />
-          <Button className="hidden lg:flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-6 rounded-xl shadow-lg transition-all active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+          <Button className="hidden lg:flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-6 rounded-xl shadow-xl transition-all active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
             {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{isExporting ? "..." : t.exportJpg}
           </Button>
         </div>
@@ -739,7 +738,7 @@ export default function CollageEditor() {
         <div className="flex-1 overflow-y-auto p-4 md:p-12 bg-muted/30 flex flex-col items-center justify-start lg:justify-center relative">
           <div 
             ref={previewRef}
-            className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.35)] rounded-sm overflow-hidden border border-border shrink-0 transition-transform duration-500"
+            className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0 transition-transform duration-500"
             style={{ 
               width: 'min(90vw, 450px)', 
               aspectRatio: `${aspectRatio.ratio}`, 
@@ -749,19 +748,19 @@ export default function CollageEditor() {
             {hasHeader && !showConfig && (
               <div className="absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header" style={{ height: `${headerHeight}%` }}>
                 {headerColumns.map((col, idx) => (
-                  <div key={col.id} className={cn("h-full flex items-center px-4 relative", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
+                  <div key={col.id} className={cn("h-full flex items-center px-4 relative transition-colors hover:bg-primary/5", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
                     {col.type === 'text' ? (
                       <span className={cn("text-[11px] font-black uppercase tracking-widest leading-none", (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'text-white' : 'text-foreground')}>{col.content}</span>
                     ) : (
-                      col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" /> : <div className="w-full h-full flex items-center justify-center opacity-20 border border-dashed border-primary/40 rounded shadow-inner"><ImageIcon className="h-4 w-4" /></div>
+                      col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" /> : <div className="w-full h-full flex items-center justify-center opacity-20 border-2 border-dashed border-primary/40 rounded-xl shadow-inner"><ImageIcon className="h-5 w-5" /></div>
                     )}
                     {idx < headerColumns.length - 1 && !showConfig && (
-                      <div className="absolute top-0 right-0 w-4 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}><div className="w-0.5 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full shadow-sm" /></div>
+                      <div className="absolute top-0 right-0 w-4 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}><div className="w-1 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full shadow-lg" /></div>
                     )}
                   </div>
                 ))}
                 {!showConfig && (
-                  <div className="absolute bottom-0 left-0 w-full h-4 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}><div className="w-8 h-0.5 bg-primary/30 group-hover/hsplit:bg-primary transition-colors rounded-full shadow-sm" /></div>
+                  <div className="absolute bottom-0 left-0 w-full h-4 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}><div className="w-10 h-1 bg-primary/30 group-hover/hsplit:bg-primary transition-colors rounded-full shadow-lg" /></div>
                 )}
               </div>
             )}
@@ -777,14 +776,18 @@ export default function CollageEditor() {
               return (
                 <div 
                   key={section.id} 
-                  className={cn("absolute left-0 w-full transition-all cursor-pointer group", (editMode === 'move-image' || editMode === 'move-section') && "hover:bg-primary/5", !showConfig && "border-b border-dashed border-primary/10")} 
+                  className={cn(
+                    "absolute left-0 w-full transition-all cursor-pointer group", 
+                    !showConfig && "border-b border-dashed border-primary/30",
+                    "hover:bg-primary/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(22,101,52,0.1)]"
+                  )} 
                   style={{ top: `${section.top}%`, height: `${section.height}%` }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => handleImageDrop(e, section.id)}
                   onClick={() => setActiveSection(section.id)}
                 >
                   {sectionImages.length === 0 ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center gap-2"><PlusCircle className="h-6 w-6 text-muted-foreground/30 group-hover:scale-110 transition-transform" /><span className="text-[7px] font-black uppercase text-muted-foreground/30 tracking-widest">{t.selectToEdit}</span></div>
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-2 animate-pulse"><PlusCircle className="h-8 w-8 text-muted-foreground/40 group-hover:scale-125 transition-transform" /><span className="text-[8px] font-black uppercase text-muted-foreground/40 tracking-widest">{t.selectToEdit}</span></div>
                   ) : (
                     <div className="w-full h-full relative">
                       {sectionImages.map((img, i) => {
@@ -795,7 +798,10 @@ export default function CollageEditor() {
                             key={img.id} 
                             draggable={editMode === 'move-image'}
                             onDragStart={(e) => handleImageDragStart(e, img.id)}
-                            className={cn("absolute overflow-hidden group/img transition-all", editMode === 'adjust' && "hover:ring-2 hover:ring-primary cursor-pointer")} 
+                            className={cn(
+                              "absolute overflow-hidden group/img transition-all", 
+                              editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20"
+                            )} 
                             style={{ left: `${layout.x}%`, top: `${layout.y}%`, width: `${layout.w}%`, height: `${layout.h}%`, padding: `${pad}px` }} 
                             onClick={(e) => { 
                               if (editMode === 'adjust') {
@@ -804,11 +810,11 @@ export default function CollageEditor() {
                               }
                             }}
                           >
-                            <div className="w-full h-full relative overflow-hidden bg-muted/20 rounded-[1px] shadow-inner">
+                            <div className="w-full h-full relative overflow-hidden bg-muted/20 rounded-lg shadow-inner">
                               <img 
                                 src={img.url} 
                                 alt="" 
-                                className="absolute max-w-none select-none" 
+                                className="absolute max-w-none select-none transition-transform duration-500 group-hover/img:scale-105" 
                                 style={{ 
                                   width: `${(100 / img.crop.width) * 100}%`,
                                   height: `${(100 / img.crop.height) * 100}%`,
@@ -824,25 +830,25 @@ export default function CollageEditor() {
                     </div>
                   )}
                   {isActive && editMode === 'none' && !showConfig && (
-                    <div className="absolute bottom-2 right-2 flex gap-2 z-40">
-                      {sectionImages.length > 0 && <Button size="icon" variant="secondary" className="h-8 w-8 rounded-full shadow-xl bg-accent text-white border-2 border-white/20 active:scale-90" onClick={(e) => { e.stopPropagation(); autoFillSection(section.id, mosaic, sectionW_px, sectionH_px); }} title="Auto-rellenar"><Maximize2 className="h-4 w-4" /></Button>}
-                      <Button size="icon" className="h-8 w-8 rounded-full shadow-xl bg-primary border-2 border-white/20 active:scale-90" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }} title="Añadir fotos"><Plus className="h-4 w-4" /></Button>
+                    <div className="absolute bottom-3 right-3 flex gap-2 z-40">
+                      {sectionImages.length > 0 && <Button size="icon" variant="secondary" className="h-10 w-10 rounded-full shadow-2xl bg-slate-800 text-white border-4 border-white/20 active:scale-90 hover:scale-110" onClick={(e) => { e.stopPropagation(); autoFillSection(section.id, mosaic, sectionW_px, sectionH_px); }} title="Auto-rellenar"><Maximize2 className="h-5 w-5" /></Button>}
+                      <Button size="icon" className="h-10 w-10 rounded-full shadow-2xl bg-primary border-4 border-white/20 active:scale-90 hover:scale-110" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }} title="Añadir fotos"><Plus className="h-5 w-5" /></Button>
                       <input type="file" id={`upload-${section.id}`} multiple accept="image/*" className="hidden" onChange={(e) => handleAddImages(e, section.id)} />
                     </div>
                   )}
 
                   {editMode === 'move-section' && !showConfig && (
-                    <div className="absolute left-2 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/90 p-1 rounded-xl border-2 shadow-2xl">
-                      <Button size="icon" variant="ghost" className="h-6 w-6 hover:bg-primary/10" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'up'); }}><ArrowUp className="h-4 w-4" /></Button>
-                      <div className="h-4 flex items-center justify-center"><GripVertical className="h-3 w-3 text-muted-foreground opacity-50" /></div>
-                      <Button size="icon" variant="ghost" className="h-6 w-6 hover:bg-primary/10" disabled={idx === numSections - 1} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'down'); }}><ArrowDown className="h-4 w-4" /></Button>
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/95 p-1.5 rounded-[1.25rem] border-2 shadow-2xl">
+                      <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-xl" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'up'); }}><ArrowUp className="h-5 w-5" /></Button>
+                      <div className="h-5 flex items-center justify-center"><GripVertical className="h-4 w-4 text-muted-foreground opacity-50" /></div>
+                      <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-xl" disabled={idx === numSections - 1} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'down'); }}><ArrowDown className="h-5 w-5" /></Button>
                     </div>
                   )}
 
                   {idx < sectionsLayout.length - 1 && !showConfig && editMode === 'none' && (
-                    <div className="absolute bottom-0 left-0 w-full h-8 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter pointer-events-auto" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }}>
-                      <div className="w-[40px] h-1.5 bg-primary/20 rounded-full group-hover/splitter:bg-primary transition-colors flex items-center justify-center shadow-xl border border-white/50">
-                         <div className="w-1 h-1 bg-white rounded-full mx-0.5" /><div className="w-1 h-1 bg-white rounded-full mx-0.5" /><div className="w-1 h-1 bg-white rounded-full mx-0.5" />
+                    <div className="absolute bottom-0 left-0 w-full h-10 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter pointer-events-auto" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }}>
+                      <div className="w-[50px] h-2 bg-primary/20 rounded-full group-hover/splitter:bg-primary transition-all duration-300 flex items-center justify-center shadow-2xl border-2 border-white">
+                         <div className="w-1 h-1 bg-white rounded-full mx-1" /><div className="w-1 h-1 bg-white rounded-full mx-1" /><div className="w-1 h-1 bg-white rounded-full mx-1" />
                       </div>
                     </div>
                   )}
@@ -852,18 +858,18 @@ export default function CollageEditor() {
           </div>
         </div>
 
-        <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-2xl z-20">
+        <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.1)] z-20">
           <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
           <div className="p-6 border-t bg-muted/50 space-y-4">
              <div className="flex flex-col gap-2">
-                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Modos de Edición</span>
+                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Herramientas de Edición</span>
                 <div className="grid grid-cols-3 gap-2">
-                   <Button variant={editMode === 'adjust' ? 'default' : 'outline'} className="h-10 p-0 shadow-sm rounded-xl" onClick={() => setEditMode('adjust')} title="Ajustar Imagen"><Pencil className="h-4 w-4"/></Button>
-                   <Button variant={editMode === 'move-image' ? 'default' : 'outline'} className="h-10 p-0 shadow-sm rounded-xl" onClick={() => setEditMode('move-image')} title="Mover Imagen"><Move className="h-4 w-4"/></Button>
-                   <Button variant={editMode === 'move-section' ? 'default' : 'outline'} className="h-10 p-0 shadow-sm rounded-xl" onClick={() => setEditMode('move-section')} title="Reordenar Secciones"><Layers className="h-4 w-4"/></Button>
+                   <Button variant={editMode === 'adjust' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('adjust')} title="Ajustar Imagen"><Pencil className="h-5 w-5"/></Button>
+                   <Button variant={editMode === 'move-image' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('move-image')} title="Mover Imagen"><Move className="h-5 w-5"/></Button>
+                   <Button variant={editMode === 'move-section' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('move-section')} title="Reordenar Secciones"><Layers className="h-5 w-5"/></Button>
                 </div>
              </div>
-             <Button className="w-full h-12 bg-primary text-white font-black rounded-xl shadow-xl gap-2 active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+             <Button className="w-full h-14 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95 text-xs uppercase tracking-widest" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
               {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t.exportJpg}
             </Button>
           </div>
@@ -873,113 +879,114 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-4xl w-[95vw] rounded-[2.5rem] p-0 overflow-hidden border-none shadow-[0_50px_100px_-20px_rgba(0,0,0,0.5)] z-[201]">
-          <DialogHeader className="p-6 bg-primary text-white shrink-0">
-             <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-2"><Maximize className="h-5 w-5"/> Selección de Área</DialogTitle>
-             <DialogDescription className="text-primary-foreground/80">Arrastra los puntos para definir qué parte de la foto quieres ver en el collage.</DialogDescription>
+        <DialogContent className="max-w-4xl w-[95vw] h-[90vh] md:h-auto rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300">
+          <DialogHeader className="p-6 bg-primary text-white shrink-0 shadow-xl relative z-10">
+             <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3"><Maximize className="h-6 w-6"/> Selección de Área</DialogTitle>
+             <DialogDescription className="text-primary-foreground/90 font-medium">Arrastra los puntos para definir el encuadre perfecto. La imagen se ajustará automáticamente.</DialogDescription>
           </DialogHeader>
-          <div className="p-4 md:p-8 flex flex-col md:flex-row gap-8 bg-background">
+          <div className="p-4 md:p-10 flex flex-col md:flex-row gap-10 bg-background overflow-y-auto">
              {currentAdjustingImage && (
                <>
-                  <div className="flex-1 aspect-square bg-slate-100 rounded-3xl overflow-hidden border-4 border-muted relative group/crop shadow-inner cursor-crosshair touch-none" id="crop-container">
+                  <div className="flex-1 aspect-square bg-slate-200 rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none" id="crop-container">
                     <img 
                       src={currentAdjustingImage.url} 
-                      className="w-full h-full object-contain select-none opacity-50" 
+                      className="w-full h-full object-contain select-none opacity-40 transition-opacity group-hover/crop:opacity-50" 
                       draggable={false} 
                     />
-                    <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+                    <div className="absolute inset-0 bg-black/50 pointer-events-none" />
                     
                     <div 
-                      className="absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.4)] cursor-move transition-[border-color] hover:border-primary/50" 
+                      className="absolute border-4 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move transition-colors hover:border-primary/70" 
                       style={{ left: `${currentAdjustingImage.crop.x}%`, top: `${currentAdjustingImage.crop.y}%`, width: `${currentAdjustingImage.crop.width}%`, height: `${currentAdjustingImage.crop.height}%` }}
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('move'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
                     >
-                      <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-30 pointer-events-none">
-                         {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white" />)}
+                      <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-40 pointer-events-none">
+                         {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
                       </div>
-                      {/* Handles */}
-                      <div className="absolute -top-3 -left-3 w-8 h-8 bg-white rounded-full border-2 border-primary cursor-nw-resize shadow-xl flex items-center justify-center" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -top-3 -right-3 w-8 h-8 bg-white rounded-full border-2 border-primary cursor-ne-resize shadow-xl flex items-center justify-center" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-3 -left-3 w-8 h-8 bg-white rounded-full border-2 border-primary cursor-sw-resize shadow-xl flex items-center justify-center" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-3 -right-3 w-8 h-8 bg-white rounded-full border-2 border-primary cursor-se-resize shadow-xl flex items-center justify-center" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
+                      
+                      {/* Interactive Handles */}
+                      <div className="absolute -top-4 -left-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
+                      <div className="absolute -top-4 -right-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
+                      <div className="absolute -bottom-4 -left-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
+                      <div className="absolute -bottom-4 -right-4 w-10 h-10 bg-white rounded-full border-4 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-2 h-2 bg-primary rounded-full" /></div>
                       
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                         <img src={currentAdjustingImage.url} className="absolute max-w-none" style={{ width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` }} />
                       </div>
                     </div>
                   </div>
-                  <div className="w-full md:w-72 flex flex-col gap-6">
-                     <div className="p-4 bg-muted/50 rounded-2xl border border-border shadow-inner space-y-4">
-                        <div className="flex items-center gap-2 mb-1"><RotateCcw className="h-4 w-4 text-primary" /><span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Herramientas</span></div>
-                        <Button variant="outline" className="w-full h-10 rounded-xl bg-background shadow-sm hover:border-primary active:scale-95" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-4 w-4 mr-2" /> Resetear Recorte</Button>
-                        <p className="text-[9px] text-muted-foreground font-medium leading-tight text-center">Toca los bordes blancos para restablecer el área seleccionada.</p>
+                  <div className="w-full md:w-80 flex flex-col gap-8">
+                     <div className="p-6 bg-muted/50 rounded-[2rem] border-2 border-border shadow-inner space-y-6">
+                        <div className="flex items-center gap-2 mb-1"><RotateCcw className="h-5 w-5 text-primary" /><span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Opciones Rápidas</span></div>
+                        <Button variant="outline" className="w-full h-12 rounded-xl bg-background border-2 shadow-md hover:border-primary transition-all active:scale-95 font-bold" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-4 w-4 mr-2" /> Restaurar Imagen</Button>
+                        <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed text-center">Usa los manejadores blancos para encuadrar. Haz clic en "Restaurar" para ver la foto original completa.</p>
                      </div>
-                     <div className="mt-auto pt-4 border-t">
-                        <Button variant="ghost" className="w-full h-12 rounded-xl gap-2 hover:bg-destructive/10 hover:text-destructive transition-colors active:scale-95 text-xs font-bold uppercase tracking-widest" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
-                           <Trash2 className="h-5 w-5" /> Eliminar Imagen
+                     <div className="mt-auto pt-6 border-t-2">
+                        <Button variant="ghost" className="w-full h-14 rounded-2xl gap-3 hover:bg-destructive/10 hover:text-destructive transition-all active:scale-95 text-sm font-black uppercase tracking-widest" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
+                           <Trash2 className="h-6 w-6" /> Eliminar Imagen
                         </Button>
                      </div>
                   </div>
                </>
              )}
           </div>
-          <DialogFooter className="p-6 bg-muted/30 border-t shrink-0">
-             <Button className="w-full md:w-auto h-14 px-16 bg-primary font-black rounded-2xl uppercase tracking-widest shadow-2xl active:scale-95 text-md" onClick={() => setAdjustingImageId(null)}>Confirmar Ajuste <Check className="h-6 w-6 ml-2"/></Button>
+          <DialogFooter className="p-6 bg-muted/40 border-t-2 shrink-0">
+             <Button className="w-full md:w-auto h-16 px-20 bg-primary font-black rounded-[1.5rem] uppercase tracking-widest shadow-2xl active:scale-95 text-lg gap-3" onClick={() => setAdjustingImageId(null)}>Aplicar Ajustes <Check className="h-7 w-7"/></Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
-        <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-[0_40px_80px_-15px_rgba(0,0,0,0.4)] z-[202]">
-          <DialogHeader className="space-y-3">
-             <div className="w-14 h-14 bg-primary/10 rounded-3xl flex items-center justify-center mx-auto mb-2 shadow-inner"><LayoutGrid className="h-7 w-7 text-primary" /></div>
-             <DialogTitle className="text-2xl font-black text-center uppercase tracking-tighter">Configuración Rápida</DialogTitle>
-             <DialogDescription className="text-center font-medium">Define el estilo base para tu nuevo mosaico profesional.</DialogDescription>
+        <DialogContent className="max-w-md rounded-[3rem] p-10 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300">
+          <DialogHeader className="space-y-4">
+             <div className="w-16 h-16 bg-primary/10 rounded-[1.5rem] flex items-center justify-center mx-auto mb-2 shadow-inner border border-primary/20"><LayoutGrid className="h-8 w-8 text-primary" /></div>
+             <DialogTitle className="text-3xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
+             <DialogDescription className="text-center font-bold text-muted-foreground">Configura el lienzo perfecto para tu nueva composición.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-6 py-4">
-             <div className="space-y-3">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Formato del Lienzo</Label>
-                <div className="grid grid-cols-3 gap-3">
+          <div className="space-y-8 py-6">
+             <div className="space-y-4">
+                <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest">Formato del Collage</Label>
+                <div className="grid grid-cols-3 gap-4">
                   {ASPECT_RATIOS.map(item => (
-                    <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-16 flex-col gap-1 rounded-2xl shadow-sm active:scale-95" onClick={() => setAspectRatio(item)}><item.icon className="h-5 w-5" /><span className="text-[8px] font-black uppercase">{t[item.label as keyof typeof t]}</span></Button>
+                    <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-20 flex-col gap-2 rounded-2xl shadow-xl active:scale-95 border-2" onClick={() => setAspectRatio(item)}><item.icon className="h-6 w-6" /><span className="text-[9px] font-black uppercase">{t[item.label as keyof typeof t]}</span></Button>
                   ))}
                 </div>
              </div>
-             <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-3">
-                   <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Llevará Cabecera?</Label>
-                   <div className="flex items-center gap-3 bg-muted/50 p-2.5 rounded-2xl justify-between shadow-inner border border-border/50"><span className="text-xs font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} /></div>
+             <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-4">
+                   <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label>
+                   <div className="flex items-center gap-3 bg-muted/60 p-3 rounded-2xl justify-between shadow-inner border-2 border-border/50"><span className="text-xs font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} /></div>
                 </div>
-                <div className="space-y-3">
-                   <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Nº de Áreas</Label>
+                <div className="space-y-4">
+                   <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
                    <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-                      <SelectTrigger className="h-11 font-black rounded-2xl bg-muted/50 border-none shadow-inner"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-12 font-black rounded-2xl bg-muted/60 border-2 shadow-inner"><SelectValue /></SelectTrigger>
                       <SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
                    </Select>
                 </div>
              </div>
           </div>
-          <DialogFooter><Button className="w-full h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-2xl shadow-2xl shadow-primary/30 text-md uppercase tracking-widest gap-2 active:scale-95" onClick={startProject}>Empezar Diseño <Check className="h-6 w-6" /></Button></DialogFooter>
+          <DialogFooter><Button className="w-full h-16 bg-primary hover:bg-primary/90 text-white font-black rounded-[1.5rem] shadow-2xl shadow-primary/30 text-lg uppercase tracking-widest gap-3 active:scale-95" onClick={startProject}>Comenzar Diseño <Check className="h-7 w-7" /></Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={showExitConfirm} onOpenChange={setShowExitConfirm}>
-        <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
-          <AlertDialogHeader className="space-y-4">
-            <div className="w-20 h-20 bg-destructive/10 rounded-full flex items-center justify-center mx-auto shadow-inner">
-              <AlertTriangle className="h-10 w-10 text-destructive" />
+        <AlertDialogContent className="rounded-[3rem] border-none shadow-2xl p-10 animate-in fade-in duration-300">
+          <AlertDialogHeader className="space-y-6">
+            <div className="w-24 h-24 bg-destructive/10 rounded-full flex items-center justify-center mx-auto shadow-inner border-2 border-destructive/20">
+              <AlertTriangle className="h-12 w-12 text-destructive" />
             </div>
-            <div className="space-y-2 text-center">
-              <AlertDialogTitle className="text-2xl font-black uppercase tracking-tighter">¿Abandonar Proyecto?</AlertDialogTitle>
-              <AlertDialogDescription className="text-muted-foreground font-medium">
-                Tienes cambios sin guardar en tu collage. Si vuelves al inicio ahora, perderás todo el trabajo realizado en esta sesión.
+            <div className="space-y-3 text-center">
+              <AlertDialogTitle className="text-3xl font-black uppercase tracking-tighter">¿Cerrar Editor?</AlertDialogTitle>
+              <AlertDialogDescription className="text-muted-foreground font-bold text-base leading-relaxed">
+                Se perderá todo el progreso de tu diseño actual. ¿Estás seguro de que quieres volver al menú principal?
               </AlertDialogDescription>
             </div>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-row gap-3 pt-6">
-            <AlertDialogCancel className="h-14 rounded-2xl font-bold uppercase tracking-widest text-xs sm:flex-1 border-2 shadow-sm">Continuar Editando</AlertDialogCancel>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-4 pt-10">
+            <AlertDialogCancel className="h-14 rounded-2xl font-black uppercase tracking-widest text-xs sm:flex-1 border-2 shadow-md bg-white hover:bg-slate-50 transition-all">Continuar Diseñando</AlertDialogCancel>
             <AlertDialogAction 
-              className="h-14 rounded-2xl font-black uppercase tracking-widest text-xs sm:flex-1 bg-destructive hover:bg-destructive/90 text-white shadow-lg active:scale-95"
+              className="h-14 rounded-2xl font-black uppercase tracking-widest text-xs sm:flex-1 bg-destructive hover:bg-destructive/90 text-white shadow-2xl transition-all active:scale-95"
               onClick={() => router.push('/')}
             >
               Sí, Salir y Borrar
@@ -990,4 +997,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
