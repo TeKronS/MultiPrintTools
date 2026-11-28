@@ -687,7 +687,7 @@ export default function CollageEditor() {
             className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0 transition-transform duration-500"
             style={{ 
               width: 'min(90vw, 450px)', 
-              maxHeight: '70vh',
+              height: 'auto',
               aspectRatio: `${aspectRatio.ratio}`, 
               background: activeGradient !== 'none' ? activeGradient : bgColor 
             }}
@@ -936,3 +936,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
