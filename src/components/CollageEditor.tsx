@@ -152,7 +152,6 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
   let bestLayout: CellLayout[] = [];
   let maxMinHeight = 0;
 
-  // Try different row configurations (1 to 5 rows) and pick the one with largest scale
   for (let numRows = 1; numRows <= 5; numRows++) {
     const itemsPerRow = Math.ceil(imgs.length / numRows);
     const rowHeight = containerHeight / numRows;
@@ -526,7 +525,6 @@ export default function CollageEditor() {
           
           ctx.save();
           
-          // Draw rounded rectangle path for clipping if radius > 0
           if (borderRadius > 0) {
             const r = borderRadius * scale;
             ctx.beginPath();
@@ -926,7 +924,7 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-4xl w-[95vw] h-[90vh] md:h-auto rounded-[2rem] md:rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col">
+        <DialogContent className="max-w-4xl w-[95vw] max-h-[95vh] rounded-[2rem] md:rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col">
           <DialogHeader className="p-4 md:p-6 bg-primary text-white shrink-0 shadow-xl relative z-10">
              <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-tighter flex items-center gap-3"><Maximize className="h-5 w-5 md:h-6 md:w-6"/> Selección de Área</DialogTitle>
              <DialogDescription className="text-primary-foreground/90 font-medium text-xs md:text-sm">Define el encuadre exacto. El diseño distribuirá el espacio automáticamente.</DialogDescription>
@@ -934,7 +932,7 @@ export default function CollageEditor() {
           <div className="flex-1 p-4 md:p-10 flex flex-col md:flex-row gap-6 md:gap-10 bg-background overflow-y-auto">
              {currentAdjustingImage && (
                <>
-                  <div className="flex-1 aspect-square bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0" id="crop-container">
+                  <div className="flex-1 w-full bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0 min-h-[300px]" id="crop-container">
                     <img 
                       src={currentAdjustingImage.url} 
                       className="w-full h-full object-contain select-none opacity-40 transition-opacity group-hover/crop:opacity-50" 
@@ -983,56 +981,56 @@ export default function CollageEditor() {
       </Dialog>
 
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
-        <DialogContent className="max-w-md rounded-[3rem] p-10 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300">
-          <DialogHeader className="space-y-4">
-             <div className="w-16 h-16 bg-primary/10 rounded-[1.5rem] flex items-center justify-center mx-auto mb-2 shadow-inner border border-primary/20"><LayoutGrid className="h-8 w-8 text-primary" /></div>
-             <DialogTitle className="text-3xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
-             <DialogDescription className="text-center font-bold text-muted-foreground">Configura el lienzo perfecto para tu nueva composición.</DialogDescription>
+        <DialogContent className="max-w-md w-[95vw] max-h-[95vh] rounded-[2rem] md:rounded-[3rem] p-6 md:p-10 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300 flex flex-col">
+          <DialogHeader className="space-y-2 md:space-y-4 shrink-0">
+             <div className="w-12 h-12 md:w-16 md:h-16 bg-primary/10 rounded-[1.25rem] md:rounded-[1.5rem] flex items-center justify-center mx-auto mb-1 md:mb-2 shadow-inner border border-primary/20"><LayoutGrid className="h-6 w-6 md:h-8 md:w-8 text-primary" /></div>
+             <DialogTitle className="text-xl md:text-3xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
+             <DialogDescription className="text-center font-bold text-muted-foreground text-xs md:text-sm">Configura el lienzo perfecto para tu nueva composición.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-8 py-6">
+          <div className="flex-1 overflow-y-auto py-4 md:py-8 space-y-6 md:space-y-8 pr-2">
              <div className="space-y-4">
-                <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest">Formato del Collage</Label>
-                <div className="grid grid-cols-3 gap-4">
+                <Label className="text-[10px] md:text-[11px] font-black uppercase text-muted-foreground tracking-widest">Formato del Collage</Label>
+                <div className="grid grid-cols-3 gap-2 md:gap-4">
                   {ASPECT_RATIOS.map(item => (
-                    <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-20 flex-col gap-2 rounded-2xl shadow-xl active:scale-95 border-2" onClick={() => setAspectRatio(item)}><item.icon className="h-6 w-6" /><span className="text-[9px] font-black uppercase">{t[item.label as keyof typeof t]}</span></Button>
+                    <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-16 md:h-20 flex-col gap-1 md:gap-2 rounded-xl md:rounded-2xl shadow-xl active:scale-95 border-2 p-1" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4 md:h-6 md:w-6" /><span className="text-[7px] md:text-[9px] font-black uppercase text-center leading-tight">{t[item.label as keyof typeof t]}</span></Button>
                   ))}
                 </div>
              </div>
-             <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-4">
-                   <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label>
-                   <div className="flex items-center gap-3 bg-muted/60 p-3 rounded-2xl justify-between shadow-inner border-2 border-border/50"><span className="text-xs font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} /></div>
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                <div className="space-y-2 md:space-y-4">
+                   <Label className="text-[10px] md:text-[11px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label>
+                   <div className="flex items-center gap-3 bg-muted/60 p-2 md:p-3 rounded-xl md:rounded-2xl justify-between shadow-inner border-2 border-border/50"><span className="text-[10px] md:text-xs font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} /></div>
                 </div>
-                <div className="space-y-4">
-                   <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
+                <div className="space-y-2 md:space-y-4">
+                   <Label className="text-[10px] md:text-[11px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
                    <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-                      <SelectTrigger className="h-12 font-black rounded-2xl bg-muted/60 border-2 shadow-inner"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-10 md:h-12 font-black rounded-xl md:rounded-2xl bg-muted/60 border-2 shadow-inner"><SelectValue /></SelectTrigger>
                       <SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
                    </Select>
                 </div>
              </div>
           </div>
-          <DialogFooter><Button className="w-full h-16 bg-primary hover:bg-primary/90 text-white font-black rounded-[1.5rem] shadow-2xl shadow-primary/30 text-lg uppercase tracking-widest gap-3 active:scale-95" onClick={startProject}>Comenzar Diseño <Check className="h-7 w-7" /></Button></DialogFooter>
+          <DialogFooter className="shrink-0 pt-4"><Button className="w-full h-14 md:h-16 bg-primary hover:bg-primary/90 text-white font-black rounded-[1.25rem] md:rounded-[1.5rem] shadow-2xl shadow-primary/30 text-sm md:text-lg uppercase tracking-widest gap-3 active:scale-95" onClick={startProject}>Comenzar Diseño <Check className="h-5 w-5 md:h-7 md:w-7" /></Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={showExitConfirm} onOpenChange={setShowExitConfirm}>
-        <AlertDialogContent className="rounded-[3rem] border-none shadow-2xl p-10 animate-in fade-in duration-300">
-          <AlertDialogHeader className="space-y-6">
-            <div className="w-24 h-24 bg-destructive/10 rounded-full flex items-center justify-center mx-auto shadow-inner border-2 border-destructive/20">
-              <AlertTriangle className="h-12 w-12 text-destructive" />
+        <AlertDialogContent className="rounded-[2.5rem] md:rounded-[3rem] border-none shadow-2xl p-6 md:p-10 animate-in fade-in duration-300 w-[95vw] max-w-md">
+          <AlertDialogHeader className="space-y-4 md:space-y-6">
+            <div className="w-16 h-16 md:w-24 md:h-24 bg-destructive/10 rounded-full flex items-center justify-center mx-auto shadow-inner border-2 border-destructive/20">
+              <AlertTriangle className="h-8 w-8 md:h-12 md:w-12 text-destructive" />
             </div>
-            <div className="space-y-3 text-center">
-              <AlertDialogTitle className="text-3xl font-black uppercase tracking-tighter">¿Cerrar Editor?</AlertDialogTitle>
-              <AlertDialogDescription className="text-muted-foreground font-bold text-base leading-relaxed">
+            <div className="space-y-2 md:space-y-3 text-center">
+              <AlertDialogTitle className="text-2xl md:text-3xl font-black uppercase tracking-tighter">¿Cerrar Editor?</AlertDialogTitle>
+              <AlertDialogDescription className="text-muted-foreground font-bold text-sm md:text-base leading-relaxed">
                 Se perderá todo el progreso de tu diseño actual. ¿Estás seguro de que quieres volver al menú principal?
               </AlertDialogDescription>
             </div>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-row gap-4 pt-10">
-            <AlertDialogCancel className="h-14 rounded-2xl font-black uppercase tracking-widest text-xs sm:flex-1 border-2 shadow-md bg-white hover:bg-slate-50 transition-all">Continuar Diseñando</AlertDialogCancel>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2 md:gap-4 pt-6 md:pt-10">
+            <AlertDialogCancel className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 border-2 shadow-md bg-white hover:bg-slate-50 transition-all">Continuar Diseñando</AlertDialogCancel>
             <AlertDialogAction 
-              className="h-14 rounded-2xl font-black uppercase tracking-widest text-xs sm:flex-1 bg-destructive hover:bg-destructive/90 text-white shadow-2xl transition-all active:scale-95"
+              className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 bg-destructive hover:bg-destructive/90 text-white shadow-2xl transition-all active:scale-95"
               onClick={() => router.push('/')}
             >
               Sí, Salir y Borrar
