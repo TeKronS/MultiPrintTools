@@ -136,14 +136,9 @@ const BASE_EXPORT_WIDTH = 1920;
 
 type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
 
-/**
- * Calcula un layout justificado donde el ancho de cada celda depende de su proporción de recorte.
- * Esto evita estiramientos y asegura que todas las imágenes llenen el ancho de la sección.
- */
 function getJustifiedLayout(imgs: CollageImage[]): CellLayout[] {
   if (imgs.length === 0) return [];
   
-  // Calculamos la proporción de recorte actual de cada imagen
   const croppedAspects = imgs.map(img => {
     const cropW = (img.crop.width / 100) * img.aspectRatio;
     const cropH = (img.crop.height / 100) * 1;
@@ -193,8 +188,6 @@ export default function CollageEditor() {
   const [isDraggingHeaderHeightSplitter, setIsDraggingHeaderHeightSplitter] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
-  // Drag states for crop
-  const [draggingImageId, setDraggingImageId] = useState<string | null>(null);
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [cropDragType, setCropDragType] = useState<'move' | 'nw' | 'ne' | 'sw' | 'se' | null>(null);
   const [dragStartPos, setDragStartPos] = useState({ x: 0, y: 0 });
@@ -375,13 +368,11 @@ export default function CollageEditor() {
   const moveSection = (index: number, direction: 'up' | 'down') => {
     const targetIdx = direction === 'up' ? index - 1 : index + 1;
     if (targetIdx < 0 || targetIdx >= numSections) return;
-
     const newSplits = [...sectionSplits];
     const tempSplit = newSplits[index];
     newSplits[index] = newSplits[targetIdx];
     newSplits[targetIdx] = tempSplit;
     setSectionSplits(newSplits);
-
     const idA = index + 1;
     const idB = targetIdx + 1;
     setImages(prev => prev.map(img => {
@@ -393,20 +384,17 @@ export default function CollageEditor() {
 
   const handleImageDragStart = (e: React.DragEvent, id: string) => {
     if (editMode !== 'move-image') return;
-    setDraggingImageId(id);
     e.dataTransfer.setData('text/plain', id);
   };
 
   const handleImageDrop = (e: React.DragEvent, targetSectionId: number) => {
-    if (editMode !== 'move-image' || !draggingImageId) return;
+    if (editMode !== 'move-image') return;
     e.preventDefault();
+    const id = e.dataTransfer.getData('text/plain');
     setImages(prev => prev.map(img => {
-      if (img.id === draggingImageId) {
-        return { ...img, sectionId: targetSectionId, order: Date.now() }; 
-      }
+      if (img.id === id) return { ...img, sectionId: targetSectionId, order: Date.now() }; 
       return img;
     }));
-    setDraggingImageId(null);
   };
 
   const handleExport = async () => {
@@ -469,7 +457,6 @@ export default function CollageEditor() {
         const sTop = (section.top / 100) * canvas.height;
         const sHeight = (section.height / 100) * canvas.height;
         const sWidth = canvas.width;
-        
         const justifiedLayout = getJustifiedLayout(sImgs);
 
         for (let i = 0; i < sImgs.length; i++) {
@@ -479,23 +466,18 @@ export default function CollageEditor() {
           const cellY = sTop + (layout.y / 100) * sHeight + pad;
           const cellW = (layout.w / 100) * sWidth - (pad * 2);
           const cellH = (layout.h / 100) * sHeight - (pad * 2);
-          
           if (cellW <= 0 || cellH <= 0) continue;
-
           const img = new window.Image();
           img.src = imgData.url;
           await new Promise(r => img.onload = r);
-          
           ctx.save();
           ctx.beginPath();
           ctx.rect(cellX, cellY, cellW, cellH);
           ctx.clip();
-
           const sx = (imgData.crop.x / 100) * img.width;
           const sy = (imgData.crop.y / 100) * img.height;
           const sw = (imgData.crop.width / 100) * img.width;
           const sh = (imgData.crop.height / 100) * img.height;
-
           ctx.drawImage(img, sx, sy, sw, sh, cellX, cellY, cellW, cellH);
           ctx.restore();
         }
@@ -626,7 +608,7 @@ export default function CollageEditor() {
       <div className="flex-1 flex justify-center gap-2 md:gap-8">
         <Button 
           variant={editMode === 'adjust' ? 'default' : 'ghost'} 
-          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent data-[state=active]:border-primary"
+          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent"
           onClick={() => setEditMode(editMode === 'adjust' ? 'none' : 'adjust')}
         >
           <Pencil className="h-5 w-5" />
@@ -699,12 +681,13 @@ export default function CollageEditor() {
       </header>
 
       <main className="flex-1 flex overflow-hidden relative pb-20">
-        <div className="flex-1 overflow-y-auto p-4 md:p-12 bg-muted/30 flex flex-col items-center justify-start lg:justify-center relative">
+        <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-muted/30 flex flex-col items-center justify-start lg:justify-center relative">
           <div 
             ref={previewRef}
             className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0 transition-transform duration-500"
             style={{ 
               width: 'min(90vw, 450px)', 
+              maxHeight: '70vh',
               aspectRatio: `${aspectRatio.ratio}`, 
               background: activeGradient !== 'none' ? activeGradient : bgColor 
             }}
@@ -732,7 +715,6 @@ export default function CollageEditor() {
             {sectionsLayout.map((section, idx) => {
               const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
               const isActive = activeSection === section.id;
-              
               const justifiedLayout = getJustifiedLayout(sectionImages);
               
               return (
@@ -776,12 +758,9 @@ export default function CollageEditor() {
                               <img 
                                 src={img.url} 
                                 alt="" 
-                                className="absolute max-w-none select-none transition-transform duration-500 group-hover/img:scale-105" 
+                                className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-105" 
                                 style={{ 
-                                  width: `${(100 / img.crop.width) * 100}%`,
-                                  height: `${(100 / img.crop.height) * 100}%`,
-                                  left: `-${(img.crop.x / img.crop.width) * 100}%`,
-                                  top: `-${(img.crop.y / img.crop.height) * 100}%`,
+                                  objectPosition: `${img.crop.x}% ${img.crop.y}%`,
                                 }} 
                                 draggable={false} 
                               />
@@ -840,15 +819,15 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-4xl w-[95vw] h-[90vh] md:h-auto rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300">
-          <DialogHeader className="p-6 bg-primary text-white shrink-0 shadow-xl relative z-10">
-             <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3"><Maximize className="h-6 w-6"/> Selección de Área</DialogTitle>
-             <DialogDescription className="text-primary-foreground/90 font-medium">Define el encuadre exacto. El diseño distribuirá el espacio automáticamente.</DialogDescription>
+        <DialogContent className="max-w-4xl w-[95vw] h-[90vh] md:h-auto rounded-[2rem] md:rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col">
+          <DialogHeader className="p-4 md:p-6 bg-primary text-white shrink-0 shadow-xl relative z-10">
+             <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-tighter flex items-center gap-3"><Maximize className="h-5 w-5 md:h-6 md:w-6"/> Selección de Área</DialogTitle>
+             <DialogDescription className="text-primary-foreground/90 font-medium text-xs md:text-sm">Define el encuadre exacto. El diseño distribuirá el espacio automáticamente.</DialogDescription>
           </DialogHeader>
-          <div className="p-4 md:p-10 flex flex-col md:flex-row gap-10 bg-background overflow-y-auto">
+          <div className="flex-1 p-4 md:p-10 flex flex-col md:flex-row gap-6 md:gap-10 bg-background overflow-y-auto">
              {currentAdjustingImage && (
                <>
-                  <div className="flex-1 aspect-square bg-slate-200 rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none" id="crop-container">
+                  <div className="flex-1 aspect-square bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0" id="crop-container">
                     <img 
                       src={currentAdjustingImage.url} 
                       className="w-full h-full object-contain select-none opacity-40 transition-opacity group-hover/crop:opacity-50" 
@@ -865,34 +844,33 @@ export default function CollageEditor() {
                          {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
                       </div>
                       
-                      {/* Interactive Handles con mayor Z-index */}
-                      <div className="absolute -top-3 -left-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -top-3 -right-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-3 -left-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-3 -right-3 w-7 h-7 bg-white rounded-full border-2 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1.5 h-1.5 bg-primary rounded-full" /></div>
+                      <div className="absolute -top-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      <div className="absolute -top-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      <div className="absolute -bottom-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      <div className="absolute -bottom-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
                       
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
                         <img src={currentAdjustingImage.url} className="absolute max-w-none" style={{ width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` }} />
                       </div>
                     </div>
                   </div>
-                  <div className="w-full md:w-80 flex flex-col gap-8">
-                     <div className="p-6 bg-card rounded-[2rem] border-2 border-border shadow-2xl space-y-6">
-                        <div className="flex items-center gap-2 mb-1"><RotateCcw className="h-5 w-5 text-primary" /><span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Opciones</span></div>
-                        <Button variant="outline" className="w-full h-12 rounded-xl bg-background border-2 shadow-md hover:border-primary transition-all active:scale-95 font-bold" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-4 w-4 mr-2" /> Restaurar Original</Button>
-                        <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed text-center">Ajusta el área para cambiar la forma de la imagen en el collage sin estirarla.</p>
+                  <div className="w-full md:w-80 flex flex-col gap-4 md:gap-8 shrink-0">
+                     <div className="p-4 md:p-6 bg-card rounded-[1.5rem] md:rounded-[2rem] border-2 border-border shadow-2xl space-y-4 md:space-y-6">
+                        <div className="flex items-center gap-2 mb-1"><RotateCcw className="h-4 w-4 md:h-5 md:w-5 text-primary" /><span className="text-[10px] md:text-[11px] font-black uppercase tracking-widest text-muted-foreground">Opciones</span></div>
+                        <Button variant="outline" className="w-full h-10 md:h-12 rounded-xl bg-background border-2 shadow-md hover:border-primary transition-all active:scale-95 font-bold text-xs md:text-sm" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-4 w-4 mr-2" /> Restaurar Original</Button>
+                        <p className="text-[9px] md:text-[10px] text-muted-foreground font-semibold leading-relaxed text-center">Ajusta el área para cambiar la forma de la imagen en el collage sin estirarla.</p>
                      </div>
-                     <div className="mt-auto pt-6 border-t-2">
-                        <Button variant="ghost" className="w-full h-14 rounded-2xl gap-3 hover:bg-destructive/10 text-destructive transition-all active:scale-95 text-sm font-black uppercase tracking-widest" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
-                           <Trash2 className="h-6 w-6" /> Eliminar Imagen
+                     <div className="mt-auto pt-4 md:pt-6 border-t-2">
+                        <Button variant="ghost" className="w-full h-12 md:h-14 rounded-2xl gap-3 hover:bg-destructive/10 text-destructive transition-all active:scale-95 text-xs md:text-sm font-black uppercase tracking-widest bg-destructive/5" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
+                           <Trash2 className="h-5 w-5 md:h-6 md:w-6" /> Eliminar Imagen
                         </Button>
                      </div>
                   </div>
                </>
              )}
           </div>
-          <DialogFooter className="p-6 bg-muted/40 border-t-2 shrink-0">
-             <Button className="w-full md:w-auto h-16 px-20 bg-primary font-black rounded-[1.5rem] uppercase tracking-widest shadow-2xl active:scale-95 text-lg gap-3" onClick={() => setAdjustingImageId(null)}>Aplicar Ajustes <Check className="h-7 w-7"/></Button>
+          <DialogFooter className="p-4 md:p-6 bg-muted/40 border-t-2 shrink-0">
+             <Button className="w-full md:w-auto h-14 md:h-16 px-10 md:px-20 bg-primary font-black rounded-[1.25rem] md:rounded-[1.5rem] uppercase tracking-widest shadow-2xl active:scale-95 text-sm md:text-lg gap-3" onClick={() => setAdjustingImageId(null)}>Aplicar Ajustes <Check className="h-6 w-6 md:h-7 md:w-7"/></Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -958,4 +936,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
