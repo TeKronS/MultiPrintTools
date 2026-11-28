@@ -33,7 +33,12 @@ import {
   ChevronRight,
   ChevronLeft as ChevronLeftIcon,
   Info,
-  AlertTriangle
+  AlertTriangle,
+  Pencil,
+  Move,
+  Layers,
+  ArrowUp,
+  ArrowDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
@@ -94,7 +99,8 @@ interface CollageImage {
   offsetX: number;
   offsetY: number;
   file: File;
-  aspectRatio: number; // width / height
+  aspectRatio: number; 
+  order: number;
 }
 
 interface HeaderColumn {
@@ -102,14 +108,14 @@ interface HeaderColumn {
   type: 'text' | 'image';
   content: string; 
   align: 'left' | 'center' | 'right';
-  weight: number; // Width percentage share
+  weight: number;
 }
 
 interface CellLayout {
-  x: number; // percentage
-  y: number; // percentage
-  w: number; // percentage
-  h: number; // percentage
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 const ASPECT_RATIOS = [
@@ -133,24 +139,38 @@ const GRADIENTS = [
 const PX_PER_CM_PREVIEW = 20; 
 const BASE_EXPORT_WIDTH = 1920;
 
+type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
+
 function getMosaicLayout(count: number, sectionRatio: number): CellLayout[] {
   if (count <= 1) return [{ x: 0, y: 0, w: 100, h: 100 }];
+  
   let bestCols = 1;
   let bestRows = count;
   let minAspectDiff = Infinity;
+
   for (let c = 1; c <= count; c++) {
     const r = Math.ceil(count / c);
-    const cellRatio = (sectionRatio * r) / c;
-    const diff = Math.abs(Math.log(cellRatio)); 
+    const cellW = 100 / c;
+    const cellH = 100 / r;
+    const cellRatio = (sectionRatio * cellW) / cellH;
+    const diff = Math.abs(Math.log(cellRatio / 1)); 
     if (diff < minAspectDiff) {
-      minAspectDiff = diff; bestCols = c; bestRows = r;
+      minAspectDiff = diff;
+      bestCols = c;
+      bestRows = r;
     }
   }
+
   const cellW = 100 / bestCols;
   const cellH = 100 / bestRows;
   const layouts: CellLayout[] = [];
   for (let i = 0; i < count; i++) {
-    layouts.push({ x: (i % bestCols) * cellW, y: Math.floor(i / bestCols) * cellH, w: cellW, h: cellH });
+    layouts.push({ 
+      x: (i % bestCols) * cellW, 
+      y: Math.floor(i / bestCols) * cellH, 
+      w: cellW, 
+      h: cellH 
+    });
   }
   return layouts;
 }
@@ -163,23 +183,22 @@ export default function CollageEditor() {
   const router = useRouter();
   const previewRef = useRef<HTMLDivElement>(null);
 
-  // Configuration
   const [showConfig, setShowConfig] = useState(true);
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0]);
   const [hasHeader, setHasHeader] = useState(false);
   const [numSections, setNumSections] = useState(1);
+  const [editMode, setEditMode] = useState<EditMode>('none');
   
-  // Design state
   const [headerHeight, setHeaderHeight] = useState(12);
   const [headerColumns, setHeaderColumns] = useState<HeaderColumn[]>([]);
   const [sectionSplits, setSectionSplits] = useState<number[]>(new Array(10).fill(50)); 
   const [images, setImages] = useState<CollageImage[]>([]);
   const [activeSection, setActiveSection] = useState(1);
-  const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [spacing, setSpacing] = useState(0.1); 
   const [bgColor, setBgColor] = useState('#ffffff');
   const [activeGradient, setActiveGradient] = useState('none');
   
+  const [adjustingImageId, setAdjustingImageId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
@@ -188,27 +207,26 @@ export default function CollageEditor() {
   const [isDraggingHeaderHeightSplitter, setIsDraggingHeaderHeightSplitter] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
+  // Drag states for images
+  const [draggingImageId, setDraggingImageId] = useState<string | null>(null);
+
   useEffect(() => {
     setMounted(true);
     const savedLang = localStorage.getItem('pref-lang') as Language;
     if (savedLang === 'en' || savedLang === 'es') setLang(savedLang);
   }, []);
 
-  // Back button closes menu logic
   useEffect(() => {
     if (isMenuOpen) {
       window.history.pushState({ menuOpen: true }, '');
     }
     const handlePopState = (e: PopStateEvent) => {
-      if (isMenuOpen) {
-        setIsMenuOpen(false);
-      }
+      if (isMenuOpen) setIsMenuOpen(false);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isMenuOpen]);
 
-  // Prevent accidental leave
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (images.length > 0 || (hasHeader && headerColumns.some(c => c.content))) {
@@ -237,48 +255,12 @@ export default function CollageEditor() {
     }
   };
 
-  const addHeaderColumn = () => {
-    setHeaderColumns(prev => {
-      const newWeight = 100 / (prev.length + 1);
-      const updatedPrev = prev.map(c => ({ ...c, weight: newWeight }));
-      return [
-        ...updatedPrev,
-        { id: Math.random().toString(36).substring(2, 9), type: 'text', content: 'Nuevo', align: 'center', weight: newWeight }
-      ];
-    });
-  };
-
-  const removeHeaderColumn = (id: string) => {
-    setHeaderColumns(prev => {
-      const filtered = prev.filter(c => c.id !== id);
-      const newWeight = filtered.length > 0 ? 100 / filtered.length : 100;
-      return filtered.map(c => ({ ...c, weight: newWeight }));
-    });
-  };
-
-  const updateHeaderColumn = (id: string, updates: Partial<HeaderColumn>) => {
-    setHeaderColumns(prev => prev.map(c => {
-      if (c.id === id) {
-        const next = { ...c, ...updates };
-        if (updates.type === 'image' && c.type === 'text') next.content = '';
-        if (updates.type === 'text' && c.type === 'image') next.content = 'TEXTO';
-        return next;
-      }
-      return c;
-    }));
-  };
-
-  const handleHeaderImageUpload = (id: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      updateHeaderColumn(id, { content: url });
-    }
-  };
-
   const handleAddImages = async (e: React.ChangeEvent<HTMLInputElement>, sectionId: number) => {
     if (!e.target.files) return;
     const files = Array.from(e.target.files);
+    const sectionImages = images.filter(img => img.sectionId === sectionId);
+    let nextOrder = sectionImages.length > 0 ? Math.max(...sectionImages.map(i => i.order)) + 1 : 0;
+
     const newImgs: CollageImage[] = await Promise.all(files.map(async file => {
       const url = URL.createObjectURL(file);
       const img = new window.Image();
@@ -287,7 +269,8 @@ export default function CollageEditor() {
       return {
         id: Math.random().toString(36).substring(2, 9),
         url, file, sectionId, zoom: 1, offsetX: 0, offsetY: 0,
-        aspectRatio: img.width / img.height
+        aspectRatio: img.width / img.height,
+        order: nextOrder++
       };
     }));
     setImages(prev => [...prev, ...newImgs]);
@@ -300,7 +283,7 @@ export default function CollageEditor() {
   };
 
   const autoFillSection = (sectionId: number, layouts: CellLayout[], sectionW: number, sectionH: number) => {
-    const sectionImages = images.filter(img => img.sectionId === sectionId);
+    const sectionImages = images.filter(img => img.sectionId === sectionId).sort((a,b) => a.order - b.order);
     const updatedImages = images.map(img => {
       if (img.sectionId !== sectionId) return img;
       const idx = sectionImages.findIndex(si => si.id === img.id);
@@ -386,6 +369,46 @@ export default function CollageEditor() {
     setIsDraggingHeaderHeightSplitter(false);
   };
 
+  const moveSection = (index: number, direction: 'up' | 'down') => {
+    const targetIdx = direction === 'up' ? index - 1 : index + 1;
+    if (targetIdx < 0 || targetIdx >= numSections) return;
+
+    // Swap splits
+    const newSplits = [...sectionSplits];
+    const tempSplit = newSplits[index];
+    newSplits[index] = newSplits[targetIdx];
+    newSplits[targetIdx] = tempSplit;
+    setSectionSplits(newSplits);
+
+    // Swap image section assignments
+    const idA = index + 1;
+    const idB = targetIdx + 1;
+    setImages(prev => prev.map(img => {
+      if (img.sectionId === idA) return { ...img, sectionId: idB };
+      if (img.sectionId === idB) return { ...img, sectionId: idA };
+      return img;
+    }));
+  };
+
+  const handleImageDragStart = (e: React.DragEvent, id: string) => {
+    if (editMode !== 'move-image') return;
+    setDraggingImageId(id);
+    e.dataTransfer.setData('text/plain', id);
+  };
+
+  const handleImageDrop = (e: React.DragEvent, targetSectionId: number) => {
+    if (editMode !== 'move-image' || !draggingImageId) return;
+    e.preventDefault();
+    
+    setImages(prev => prev.map(img => {
+      if (img.id === draggingImageId) {
+        return { ...img, sectionId: targetSectionId, order: Date.now() }; 
+      }
+      return img;
+    }));
+    setDraggingImageId(null);
+  };
+
   const handleExport = async () => {
     if (images.length === 0 && !hasHeader) return;
     setIsExporting(true);
@@ -399,6 +422,7 @@ export default function CollageEditor() {
       canvas.height = baseH;
       const scale = baseW / 450; 
       const pad = (spacing * PX_PER_CM_PREVIEW) * scale;
+      
       if (activeGradient !== 'none') {
         const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
         if (activeGradient.includes('#ff9a9e')) { grad.addColorStop(0, '#ff9a9e'); grad.addColorStop(1, '#fecfef'); }
@@ -408,6 +432,7 @@ export default function CollageEditor() {
         ctx.fillStyle = grad;
       } else { ctx.fillStyle = bgColor; }
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+
       if (hasHeader) {
         const hHeight = (headerHeight / 100) * canvas.height;
         let currentX = 0;
@@ -437,8 +462,9 @@ export default function CollageEditor() {
           currentX += colW;
         }
       }
+
       for (const section of sectionsLayout) {
-        const sImgs = images.filter(img => img.sectionId === section.id);
+        const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
         if (sImgs.length === 0) continue;
         const sTop = (section.top / 100) * canvas.height;
         const sHeight = (section.height / 100) * canvas.height;
@@ -509,33 +535,36 @@ export default function CollageEditor() {
              <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-muted-foreground">Altura Cabecera</Label><Slider value={[headerHeight]} onValueChange={v => setHeaderHeight(v[0])} min={5} max={40} /></div>
              {headerColumns.map((col) => (
                 <div key={col.id} className="p-2 bg-background rounded-lg border border-border space-y-2 relative group">
-                   <button onClick={() => removeHeaderColumn(col.id)} className="absolute -top-1 -right-1 w-4 h-4 bg-destructive text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><X className="h-2 w-2"/></button>
+                   <button onClick={() => setHeaderColumns(prev => prev.filter(c => c.id !== col.id))} className="absolute -top-1 -right-1 w-4 h-4 bg-destructive text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><X className="h-2 w-2"/></button>
                    <div className="flex items-center justify-between gap-2">
                       <div className="flex gap-1 bg-muted p-0.5 rounded-md">
-                        <Button size="icon" variant={col.type === 'text' ? 'default' : 'ghost'} className="h-6 w-6 rounded-sm" onClick={() => updateHeaderColumn(col.id, { type: 'text' })}><Type className="h-3 w-3"/></Button>
-                        <Button size="icon" variant={col.type === 'image' ? 'default' : 'ghost'} className="h-6 w-6 rounded-sm" onClick={() => updateHeaderColumn(col.id, { type: 'image' })}><ImageIcon className="h-3 w-3"/></Button>
+                        <Button size="icon" variant={col.type === 'text' ? 'default' : 'ghost'} className="h-6 w-6 rounded-sm" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, type: 'text', content: 'TEXTO'} : c))}><Type className="h-3 w-3"/></Button>
+                        <Button size="icon" variant={col.type === 'image' ? 'default' : 'ghost'} className="h-6 w-6 rounded-sm" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, type: 'image', content: ''} : c))}><ImageIcon className="h-3 w-3"/></Button>
                       </div>
                       <div className="flex gap-1">
-                        <Button size="icon" variant={col.align === 'left' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.id, { align: 'left' })}><AlignLeft className="h-2.5 w-2.5"/></Button>
-                        <Button size="icon" variant={col.align === 'center' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.id, { align: 'center' })}><AlignCenter className="h-2.5 w-2.5"/></Button>
-                        <Button size="icon" variant={col.align === 'right' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => updateHeaderColumn(col.id, { align: 'right' })}><AlignRight className="h-2.5 w-2.5"/></Button>
+                        <Button size="icon" variant={col.align === 'left' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, align: 'left'} : c))}><AlignLeft className="h-2.5 w-2.5"/></Button>
+                        <Button size="icon" variant={col.align === 'center' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, align: 'center'} : c))}><AlignCenter className="h-2.5 w-2.5"/></Button>
+                        <Button size="icon" variant={col.align === 'right' ? 'secondary' : 'ghost'} className="h-5 w-5" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, align: 'right'} : c))}><AlignRight className="h-2.5 w-2.5"/></Button>
                       </div>
                    </div>
                    {col.type === 'text' ? (
-                     <Input placeholder="Texto..." value={col.content} onChange={e => updateHeaderColumn(col.id, { content: e.target.value })} className="h-7 text-[10px] font-bold" />
+                     <Input placeholder="Texto..." value={col.content} onChange={e => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, content: e.target.value} : c))} className="h-7 text-[10px] font-bold" />
                    ) : (
                      <div className="space-y-2">
                        {col.content ? (
-                         <div className="relative w-full aspect-video rounded border overflow-hidden bg-muted"><img src={col.content} className="w-full h-full object-contain" alt="H" /><button className="absolute top-1 right-1 h-5 w-5 bg-destructive text-white rounded-full flex items-center justify-center" onClick={() => updateHeaderColumn(col.id, { content: '' })}><X className="h-3 w-3"/></button></div>
+                         <div className="relative w-full aspect-video rounded border overflow-hidden bg-muted"><img src={col.content} className="w-full h-full object-contain" alt="H" /><button className="absolute top-1 right-1 h-5 w-5 bg-destructive text-white rounded-full flex items-center justify-center" onClick={() => setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, content: ''} : c))}><X className="h-3 w-3"/></button></div>
                        ) : (
                          <Button variant="outline" className="w-full h-7 text-[9px] font-black border-dashed" onClick={() => document.getElementById(`header-img-${col.id}`)?.click()}>Subir Logo</Button>
                        )}
-                       <input type="file" id={`header-img-${col.id}`} accept="image/*" className="hidden" onChange={(e) => handleHeaderImageUpload(col.id, e)} />
+                       <input type="file" id={`header-img-${col.id}`} accept="image/*" className="hidden" onChange={(e) => {
+                         const file = e.target.files?.[0];
+                         if (file) setHeaderColumns(prev => prev.map(c => c.id === col.id ? {...c, content: URL.createObjectURL(file)} : c));
+                       }} />
                      </div>
                    )}
                 </div>
              ))}
-             <Button variant="outline" className="w-full h-8 text-[9px] font-black border-dashed gap-1" onClick={addHeaderColumn}><Plus className="h-3 w-3" />Añadir Columna</Button>
+             <Button variant="outline" className="w-full h-8 text-[9px] font-black border-dashed gap-1" onClick={() => setHeaderColumns(prev => [...prev, { id: Math.random().toString(36).substring(2,9), type: 'text', content: 'Nuevo', align: 'center', weight: 100 / (prev.length + 1) }])}><Plus className="h-3 w-3" />Añadir Columna</Button>
           </div>
         )}
       </div>
@@ -564,35 +593,64 @@ export default function CollageEditor() {
           <Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={1} step={0.05} />
         </div>
       </div>
-      <Separator />
-      <Collapsible open={isInfoOpen} onOpenChange={setIsInfoOpen} className="mt-4">
-        <CollapsibleTrigger asChild>
-          <Button variant="ghost" className="w-full flex items-center justify-between p-4 bg-primary/5 hover:bg-primary/10 rounded-xl transition-all">
-            <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-primary" />
-              <span className="text-[10px] font-black uppercase tracking-widest text-primary">{isInfoOpen ? t.closeInfo : t.learnMore}</span>
-            </div>
-            <ChevronDown className={cn("h-4 w-4 text-primary transition-transform", isInfoOpen ? "rotate-180" : "rotate-0")} />
+    </div>
+  );
+
+  const renderModeToolbar = () => (
+    <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-md border-t border-border p-3 px-6 flex items-center justify-between z-[100] shadow-[0_-10px_30px_-10px_rgba(0,0,0,0.1)]">
+      <div className="flex-1 flex justify-center gap-2 md:gap-8">
+        <Button 
+          variant={editMode === 'adjust' ? 'default' : 'ghost'} 
+          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all"
+          onClick={() => setEditMode(editMode === 'adjust' ? 'none' : 'adjust')}
+        >
+          <Pencil className="h-5 w-5" />
+          <span className="text-[8px] font-black uppercase tracking-tighter">Ajustar</span>
+        </Button>
+        <Button 
+          variant={editMode === 'move-image' ? 'default' : 'ghost'} 
+          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all"
+          onClick={() => setEditMode(editMode === 'move-image' ? 'none' : 'move-image')}
+        >
+          <Move className="h-5 w-5" />
+          <span className="text-[8px] font-black uppercase tracking-tighter">Mover</span>
+        </Button>
+        <Button 
+          variant={editMode === 'move-section' ? 'default' : 'ghost'} 
+          className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all"
+          onClick={() => setEditMode(editMode === 'move-section' ? 'none' : 'move-section')}
+        >
+          <Layers className="h-5 w-5" />
+          <span className="text-[8px] font-black uppercase tracking-tighter">Orden</span>
+        </Button>
+      </div>
+      <div className="flex gap-2">
+        <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+          <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-xl" onClick={() => setIsMenuOpen(true)}>
+            <Settings2 className="h-6 w-6" />
           </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="space-y-4 pt-4 text-left">
-          <div className="space-y-1">
-            <h3 className="text-[10px] font-black text-foreground uppercase">{t.collageSeoTitle}</h3>
-            <p className="text-[10px] text-muted-foreground font-medium leading-tight">{t.collageSeoIntro}</p>
-          </div>
-          <div className="grid gap-3">
-            {['feature1', 'feature2', 'feature3', 'feature4'].map(f => (
-              <div key={f} className="p-2 bg-card border rounded-lg">
-                <p className="text-[9px] text-muted-foreground leading-tight">{t[`collageSeoFeature${f.at(-1)}` as keyof typeof t]}</p>
-              </div>
-            ))}
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+          <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 overflow-hidden flex flex-col z-[200]">
+            <SheetHeader className="sr-only"><SheetTitle>Ajustes</SheetTitle></SheetHeader>
+            <div className="p-4 bg-primary/5 border-b shrink-0 flex items-center justify-between">
+               <h2 className="text-sm font-black uppercase tracking-widest text-primary">Ajustes Técnicos</h2>
+               <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
+            </div>
+            <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
+            <div className="p-6 border-t bg-muted/50">
+              <Button className="w-full h-12 bg-primary text-white font-black rounded-xl shadow-lg gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+                {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {t.exportJpg}
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
     </div>
   );
 
   if (!mounted) return null;
+
+  const currentAdjustingImage = images.find(img => img.id === adjustingImageId);
 
   return (
     <div className="flex flex-col h-screen bg-background font-body overflow-hidden transition-colors duration-300" onMouseMove={handleGlobalMouseMove} onMouseUp={handleGlobalMouseUp}>
@@ -609,65 +667,60 @@ export default function CollageEditor() {
         </div>
         <div className="flex items-center gap-4">
           <ThemeToggle /><LanguageSelector language={lang} setLanguage={setLang} />
-          <Button className="hidden sm:flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-6 rounded-xl shadow-md transition-all active:scale-95 text-xs" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+          <Button className="hidden lg:flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-6 rounded-xl shadow-md" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
             {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{isExporting ? "..." : t.exportJpg}
           </Button>
         </div>
       </header>
 
-      <main className="flex-1 flex overflow-hidden relative">
+      <main className="flex-1 flex overflow-hidden relative pb-20">
         <div className="flex-1 overflow-y-auto p-4 md:p-12 bg-muted/30 flex flex-col items-center justify-start lg:justify-center relative">
           <div 
             ref={previewRef}
-            id="collage-preview-container"
             className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.3)] rounded-sm overflow-hidden border border-border shrink-0"
             style={{ 
               width: 'min(90vw, 450px)', 
-              aspectRatio: aspectRatio.id.replace(':', ' / '), 
+              aspectRatio: `${aspectRatio.ratio}`, 
               background: activeGradient !== 'none' ? activeGradient : bgColor 
             }}
           >
             {hasHeader && (
               <div className="absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header" style={{ height: `${headerHeight}%` }}>
                 {headerColumns.map((col, idx) => (
-                  <div 
-                    key={col.id} 
-                    className={cn("h-full flex items-center px-4 relative", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')}
-                    style={{ width: `${col.weight}%` }}
-                  >
+                  <div key={col.id} className={cn("h-full flex items-center px-4 relative", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
                     {col.type === 'text' ? (
                       <span className={cn("text-[11px] font-black uppercase tracking-widest leading-none", (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'text-white' : 'text-foreground')}>{col.content}</span>
                     ) : (
-                      col.content ? (
-                        <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center opacity-20 border border-dashed rounded"><ImageIcon className="h-4 w-4" /></div>
-                      )
+                      col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" /> : <div className="w-full h-full flex items-center justify-center opacity-20 border border-dashed rounded"><ImageIcon className="h-4 w-4" /></div>
                     )}
                     {idx < headerColumns.length - 1 && !showConfig && (
-                      <div className="absolute top-0 right-0 w-4 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}>
-                         <div className="w-0.5 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full" />
-                      </div>
+                      <div className="absolute top-0 right-0 w-4 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}><div className="w-0.5 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full" /></div>
                     )}
                   </div>
                 ))}
                 {!showConfig && (
-                  <div className="absolute bottom-0 left-0 w-full h-4 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}>
-                    <div className="w-8 h-0.5 bg-primary/30 group-hover/hsplit:bg-primary transition-colors rounded-full" />
-                  </div>
+                  <div className="absolute bottom-0 left-0 w-full h-4 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}><div className="w-8 h-0.5 bg-primary/30 group-hover/hsplit:bg-primary transition-colors rounded-full" /></div>
                 )}
               </div>
             )}
 
             {sectionsLayout.map((section, idx) => {
-              const sectionImages = images.filter(img => img.sectionId === section.id);
+              const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
               const isActive = activeSection === section.id;
               const sectionW_px = 450;
               const sectionH_px = (section.height / 100) * (450 / aspectRatio.ratio);
               const sRatio = sectionW_px / sectionH_px;
               const mosaic = getMosaicLayout(sectionImages.length, sRatio);
+              
               return (
-                <div key={section.id} className={cn("absolute left-0 w-full transition-all cursor-pointer group", isActive ? "ring-2 ring-primary ring-inset z-20" : "hover:bg-black/5")} style={{ top: `${section.top}%`, height: `${section.height}%` }} onClick={() => setActiveSection(section.id)}>
+                <div 
+                  key={section.id} 
+                  className={cn("absolute left-0 w-full transition-all cursor-pointer group", (editMode === 'move-image' || editMode === 'move-section') && "hover:bg-primary/5")} 
+                  style={{ top: `${section.top}%`, height: `${section.height}%` }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => handleImageDrop(e, section.id)}
+                  onClick={() => setActiveSection(section.id)}
+                >
                   {sectionImages.length === 0 ? (
                     <div className="w-full h-full flex flex-col items-center justify-center gap-2"><PlusCircle className="h-6 w-6 text-muted-foreground/30 group-hover:scale-110 transition-transform" /><span className="text-[7px] font-black uppercase text-muted-foreground/30 tracking-widest">{t.selectToEdit}</span></div>
                   ) : (
@@ -676,34 +729,44 @@ export default function CollageEditor() {
                         const layout = mosaic[i];
                         const pad = spacing * PX_PER_CM_PREVIEW;
                         return (
-                          <div key={img.id} className={cn("absolute overflow-hidden group/img transition-all", selectedImageId === img.id ? "ring-2 ring-accent z-10" : "hover:bg-black/5")} style={{ left: `${layout.x}%`, top: `${layout.y}%`, width: `${layout.w}%`, height: `${layout.h}%`, padding: `${pad}px` }} onClick={(e) => { e.stopPropagation(); setSelectedImageId(img.id); }}>
+                          <div 
+                            key={img.id} 
+                            draggable={editMode === 'move-image'}
+                            onDragStart={(e) => handleImageDragStart(e, img.id)}
+                            className={cn("absolute overflow-hidden group/img transition-all", editMode === 'adjust' && "hover:ring-2 hover:ring-primary cursor-pointer")} 
+                            style={{ left: `${layout.x}%`, top: `${layout.y}%`, width: `${layout.w}%`, height: `${layout.h}%`, padding: `${pad}px` }} 
+                            onClick={(e) => { 
+                              if (editMode === 'adjust') {
+                                e.stopPropagation();
+                                setAdjustingImageId(img.id);
+                              }
+                            }}
+                          >
                             <div className="w-full h-full relative overflow-hidden bg-muted/20 rounded-[1px]">
-                              <img src={img.url} alt="" className="w-full h-full object-contain transition-transform select-none" style={{ transform: `scale(${img.zoom}) translate(${img.offsetX}px, ${img.offsetY}px)` }} draggable={false} />
+                              <img src={img.url} alt="" className="w-full h-full object-contain select-none" style={{ transform: `scale(${img.zoom}) translate(${img.offsetX}px, ${img.offsetY}px)` }} draggable={false} />
                             </div>
-                            {selectedImageId === img.id && !showConfig && (
-                              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 backdrop-blur-[2px] animate-in fade-in duration-200">
-                                <div className="bg-background/95 p-2 rounded-xl shadow-2xl flex flex-col gap-3 w-[85%] pointer-events-auto">
-                                   <div className="flex items-center justify-between gap-4"><span className="text-[7px] font-black uppercase text-muted-foreground">Zoom</span><Slider value={[img.zoom]} min={1} max={5} step={0.01} onValueChange={v => updateImageTransform(img.id, { zoom: v[0] })} className="flex-1" /></div>
-                                   <div className="grid grid-cols-2 gap-2">
-                                      <Button size="icon" variant="secondary" className="h-8 w-full rounded-lg" onClick={(e) => { e.stopPropagation(); setSelectedImageId(null); }}><Check className="h-4 w-4"/></Button>
-                                      <Button size="icon" variant="destructive" className="h-8 w-full rounded-lg" onClick={(e) => { e.stopPropagation(); setImages(prev => prev.filter(i => i.id !== img.id)); setSelectedImageId(null); }}><Trash2 className="h-4 w-4"/></Button>
-                                   </div>
-                                </div>
-                              </div>
-                            )}
                           </div>
                         );
                       })}
                     </div>
                   )}
-                  {isActive && !selectedImageId && !showConfig && (
+                  {isActive && editMode === 'none' && !showConfig && (
                     <div className="absolute bottom-2 right-2 flex gap-2 z-40">
                       {sectionImages.length > 0 && <Button size="icon" variant="secondary" className="h-8 w-8 rounded-full shadow-lg bg-accent text-white" onClick={(e) => { e.stopPropagation(); autoFillSection(section.id, mosaic, sectionW_px, sectionH_px); }}><Maximize2 className="h-4 w-4" /></Button>}
-                      <Button size="icon" className="h-8 w-8 rounded-full shadow-lg bg-primary hover:bg-primary/90" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }}><Plus className="h-4 w-4" /></Button>
+                      <Button size="icon" className="h-8 w-8 rounded-full shadow-lg bg-primary" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }}><Plus className="h-4 w-4" /></Button>
                       <input type="file" id={`upload-${section.id}`} multiple accept="image/*" className="hidden" onChange={(e) => handleAddImages(e, section.id)} />
                     </div>
                   )}
-                  {idx < sectionsLayout.length - 1 && !showConfig && (
+
+                  {editMode === 'move-section' && (
+                    <div className="absolute left-2 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/90 p-1 rounded-lg border shadow-xl">
+                      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'up'); }}><ArrowUp className="h-4 w-4" /></Button>
+                      <div className="h-4 flex items-center justify-center"><GripVertical className="h-3 w-3 text-muted-foreground" /></div>
+                      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === numSections - 1} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'down'); }}><ArrowDown className="h-4 w-4" /></Button>
+                    </div>
+                  )}
+
+                  {idx < sectionsLayout.length - 1 && !showConfig && editMode === 'none' && (
                     <div className="absolute bottom-0 left-0 w-full h-8 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter pointer-events-auto" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }}>
                       <div className="w-[40px] h-1.5 bg-primary/20 rounded-full group-hover/splitter:bg-primary transition-colors flex items-center justify-center shadow-xl">
                          <div className="w-1 h-1 bg-white rounded-full mx-0.5" /><div className="w-1 h-1 bg-white rounded-full mx-0.5" /><div className="w-1 h-1 bg-white rounded-full mx-0.5" />
@@ -718,25 +781,77 @@ export default function CollageEditor() {
 
         <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-2xl z-20">
           <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
-          <div className="p-6 border-t bg-muted/50"><Button className="w-full h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-2xl shadow-xl shadow-primary/20 uppercase tracking-widest text-xs gap-3 transition-all active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{isExporting ? "Generando..." : t.exportJpg}</Button></div>
+          <div className="p-6 border-t bg-muted/50 space-y-4">
+             <div className="flex flex-col gap-2">
+                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Modos de Edición</span>
+                <div className="grid grid-cols-3 gap-2">
+                   <Button variant={editMode === 'adjust' ? 'default' : 'outline'} className="h-10 p-0" onClick={() => setEditMode('adjust')} title="Ajustar Imagen"><Pencil className="h-4 w-4"/></Button>
+                   <Button variant={editMode === 'move-image' ? 'default' : 'outline'} className="h-10 p-0" onClick={() => setEditMode('move-image')} title="Mover Imagen"><Move className="h-4 w-4"/></Button>
+                   <Button variant={editMode === 'move-section' ? 'default' : 'outline'} className="h-10 p-0" onClick={() => setEditMode('move-section')} title="Reordenar Secciones"><Layers className="h-4 w-4"/></Button>
+                </div>
+             </div>
+             <Button className="w-full h-12 bg-primary text-white font-black rounded-xl shadow-lg gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t.exportJpg}
+            </Button>
+          </div>
         </aside>
 
-        {!showConfig && (
-          <div className="lg:hidden fixed bottom-6 right-6 z-[100] flex gap-3 pointer-events-auto justify-end">
-            <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-              <Button size="icon" className="h-14 w-14 shrink-0 rounded-full shadow-2xl bg-slate-800 text-white hover:bg-slate-900 transition-all active:scale-95 border-4 border-white" onClick={() => setIsMenuOpen(true)}><Settings2 className="h-6 w-6" /></Button>
-              <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col z-[200]" onOpenAutoFocus={(e) => e.preventDefault()}>
-                <SheetHeader className="sr-only"><SheetTitle>Ajustes</SheetTitle></SheetHeader>
-                <div className="p-4 bg-primary/5 border-b shrink-0"><Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{isExporting ? "..." : t.exportJpg}</Button></div>
-                <div className="flex-1 overflow-y-auto relative">{renderSidebarControls()}</div>
-                <Button size="icon" className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-2xl bg-slate-800 text-white z-[210] border-4 border-white animate-in fade-in zoom-in-95 duration-200" onClick={() => setIsMenuOpen(false)}>
-                  <Settings2 className="h-6 w-6" />
-                </Button>
-              </SheetContent>
-            </Sheet>
-          </div>
-        )}
+        {!showConfig && renderModeToolbar()}
       </main>
+
+      <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
+        <DialogContent className="max-w-3xl w-[95vw] rounded-3xl p-0 overflow-hidden border-none shadow-2xl">
+          <DialogHeader className="p-6 bg-primary text-white">
+             <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-2"><Pencil className="h-5 w-5"/> Ajuste de Imagen</DialogTitle>
+             <DialogDescription className="text-primary-foreground/80">Arrastra para encuadrar y usa el zoom para seleccionar el área.</DialogDescription>
+          </DialogHeader>
+          <div className="p-6 space-y-6">
+             {currentAdjustingImage && (
+               <div className="flex flex-col md:flex-row gap-8">
+                  <div className="flex-1 aspect-square bg-slate-100 rounded-2xl overflow-hidden border-4 border-muted relative cursor-move touch-none"
+                    onMouseMove={(e) => {
+                      if (e.buttons === 1) {
+                        updateImageTransform(currentAdjustingImage.id, { 
+                          offsetX: currentAdjustingImage.offsetX + e.movementX, 
+                          offsetY: currentAdjustingImage.offsetY + e.movementY 
+                        });
+                      }
+                    }}
+                  >
+                    <img 
+                      src={currentAdjustingImage.url} 
+                      className="w-full h-full object-contain select-none" 
+                      style={{ transform: `scale(${currentAdjustingImage.zoom}) translate(${currentAdjustingImage.offsetX}px, ${currentAdjustingImage.offsetY}px)` }} 
+                      draggable={false} 
+                    />
+                    <div className="absolute inset-0 pointer-events-none border-2 border-primary/20 grid grid-cols-3 grid-rows-3">
+                       {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-primary/10" />)}
+                    </div>
+                  </div>
+                  <div className="w-full md:w-64 space-y-8 py-4">
+                     <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex justify-between">Zoom <span>{Math.round(currentAdjustingImage.zoom * 100)}%</span></Label>
+                        <Slider value={[currentAdjustingImage.zoom]} min={1} max={5} step={0.01} onValueChange={v => updateImageTransform(currentAdjustingImage.id, { zoom: v[0] })} />
+                        <div className="flex gap-2">
+                           <Button variant="outline" className="flex-1 h-9 rounded-xl" onClick={() => updateImageTransform(currentAdjustingImage.id, { zoom: 1, offsetX: 0, offsetY: 0 })}><RotateCcw className="h-3 w-3 mr-2" /> Reset</Button>
+                        </div>
+                     </div>
+                     <Separator />
+                     <div className="space-y-3">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-destructive">Zona de Peligro</Label>
+                        <Button variant="destructive" className="w-full h-12 rounded-xl gap-2 shadow-lg" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
+                           <Trash2 className="h-5 w-5" /> Eliminar Imagen
+                        </Button>
+                     </div>
+                  </div>
+               </div>
+             )}
+          </div>
+          <DialogFooter className="p-4 bg-muted/50">
+             <Button className="w-full md:w-auto h-12 px-12 bg-primary font-black rounded-xl uppercase tracking-widest shadow-xl" onClick={() => setAdjustingImageId(null)}>Listo <Check className="h-5 w-5 ml-2"/></Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
         <DialogContent className="max-w-md rounded-3xl p-8 border-none shadow-2xl">
@@ -799,3 +914,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
