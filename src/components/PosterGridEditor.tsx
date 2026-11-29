@@ -90,6 +90,7 @@ export default function PosterGridEditor() {
   const [lockAspect, setLockAspect] = useState(true);
   const [isGiantMode, setIsGiantMode] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [singlePageExport, setSinglePageExport] = useState(false);
 
   const [customRollWidth, setCustomRollWidth] = useState(210);
   const [customRollLength, setCustomRollLength] = useState(1000);
@@ -280,6 +281,7 @@ export default function PosterGridEditor() {
       await new Promise((resolve) => img.onload = resolve);
 
       const isRoll = paperSize.includes('Personalizado');
+      const totalPanels = rows * cols;
       
       let paperW, paperH;
       if (isRoll) {
@@ -291,10 +293,16 @@ export default function PosterGridEditor() {
         paperH = orientation === 'portrait' ? Math.max(paperBase.width, paperBase.height) : Math.min(paperBase.width, paperBase.height);
       }
 
+      const totalM2 = (paperW * paperH * totalPanels) / 1,000,000;
+      
+      const pdfFormat = singlePageExport 
+        ? (orientation === 'portrait' ? [paperW, paperH * totalPanels] : [paperW * totalPanels, paperH])
+        : [paperW, paperH];
+
       const pdf = new jsPDF({
         orientation: orientation === 'portrait' ? 'p' : 'l',
         unit: 'mm',
-        format: [paperW, paperH]
+        format: pdfFormat as any
       });
 
       const appliedMH = orientation === 'portrait' ? marginH : marginV;
@@ -305,11 +313,11 @@ export default function PosterGridEditor() {
       const effectiveSheetW = pW - overlapMm;
       const effectiveSheetH = pH - overlapMm;
 
-      const totalGridW = (cols * effectiveSheetW) + overlapMm;
-      const totalGridH = (rows * effectiveSheetH) + overlapMm;
-
       const finalW_mm = parseNum(targetWidth) * 10;
       const finalH_mm = parseNum(targetHeight) * 10;
+      
+      const totalGridW = (cols * effectiveSheetW) + overlapMm;
+      const totalGridH = (rows * effectiveSheetH) + overlapMm;
       
       const offsetX_mm = (isRoll && (orientation === 'landscape' ? cols === 1 : rows === 1)) ? 0 : (totalGridW - finalW_mm) / 2;
       const offsetY_mm = (isRoll && (orientation === 'landscape' ? rows === 1 : cols === 1)) ? 0 : (totalGridH - finalH_mm) / 2;
@@ -323,9 +331,13 @@ export default function PosterGridEditor() {
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error("Canvas fail");
 
+      let panelCount = 0;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          if (r > 0 || c > 0) {
+          const sheetOffsetX = singlePageExport && orientation === 'landscape' ? panelCount * paperW : 0;
+          const sheetOffsetY = singlePageExport && orientation === 'portrait' ? panelCount * paperH : 0;
+
+          if (!singlePageExport && (r > 0 || c > 0)) {
             pdf.addPage([paperW, paperH], orientation === 'portrait' ? 'p' : 'l');
           }
           
@@ -357,8 +369,8 @@ export default function PosterGridEditor() {
             pdf.addImage(
               canvas.toDataURL('image/jpeg', 0.95), 
               'JPEG', 
-              (appliedMH * 10) + drawInSheetX_mm, 
-              (appliedMV * 10) + drawInSheetY_mm, 
+              sheetOffsetX + (appliedMH * 10) + drawInSheetX_mm, 
+              sheetOffsetY + (appliedMV * 10) + drawInSheetY_mm, 
               visibleW_mm, 
               visibleH_mm
             );
@@ -369,29 +381,40 @@ export default function PosterGridEditor() {
             pdf.setLineDashPattern([2, 2], 0);
             if (c < cols - 1) {
               const gx = (appliedMH * 10) + (pW - overlapMm);
-              pdf.line(gx, appliedMV * 10, gx, appliedMV * 10 + pH);
+              pdf.line(sheetOffsetX + gx, sheetOffsetY + appliedMV * 10, sheetOffsetX + gx, sheetOffsetY + appliedMV * 10 + pH);
             }
             if (r < rows - 1) {
               const gy = (appliedMV * 10) + (pH - overlapMm);
-              pdf.line(appliedMH * 10, gy, appliedMH * 10 + pW, gy);
+              pdf.line(sheetOffsetX + appliedMH * 10, sheetOffsetY + gy, sheetOffsetX + appliedMH * 10 + pW, sheetOffsetY + gy);
             }
           }
           
+          if (singlePageExport && panelCount > 0) {
+            pdf.setDrawColor(240);
+            pdf.setLineDashPattern([1, 1], 0);
+            if (orientation === 'portrait') {
+              pdf.line(0, sheetOffsetY, paperW, sheetOffsetY);
+            } else {
+              pdf.line(sheetOffsetX, 0, sheetOffsetX, paperH);
+            }
+          }
+
           pdf.setFontSize(7);
           pdf.setTextColor(180);
           const footerText = `MULTIPRINTTOOLS | POSTER | PANEL ${r+1}-${c+1} | ${paperSize} (${orientation === 'portrait' ? 'P' : 'L'})`;
-          pdf.text(footerText, appliedMH * 10, paperH - (appliedMV * 5));
+          pdf.text(footerText, sheetOffsetX + (appliedMH * 10), sheetOffsetY + paperH - (appliedMV * 5));
+          
+          panelCount++;
         }
       }
       
       const rollType = isA4Snap ? "A4" : isLetterSnap ? "Carta" : "Personalizado";
-      // Añadimos 1cm (10mm) de margen de seguridad al nombre del archivo para el corte
       const cutLengthStr = ((customRollLength + 10) / 10).toFixed(1);
       const imgW = parseNum(targetWidth).toFixed(1);
       const imgH = parseNum(targetHeight).toFixed(1);
 
       const fileName = isRoll 
-        ? `Rollo_${rollType}_CORTE_${cutLengthStr}cm_Imagen_${imgW}x${imgH}cm_MultiPrint.pdf`
+        ? `Rollo_${rollType}_m2_${totalM2.toFixed(3)}_CORTE_${cutLengthStr}cm_Imagen_${imgW}x${imgH}cm_MultiPrint.pdf`
         : `PosterGrid_${imgW}x${imgH}cm_${paperSize.replace(/\s/g, '')}_MultiPrint.pdf`;
         
       pdf.save(fileName);
@@ -430,11 +453,14 @@ export default function PosterGridEditor() {
     const tGW = (cols * eW) + ovMm; 
     const tGH = (rows * eH) + ovMm;
 
+    const totalM2 = (p.width * p.height * rows * cols) / 1,000,000;
+
     return { 
       imgW: tw.toFixed(1), 
       imgH: th.toFixed(1), 
       paperName: paperSize,
       panels: rows * cols,
+      m2: totalM2.toFixed(3),
       printableW: (pW / 10).toFixed(1), 
       printableH: (pH / 10).toFixed(1), 
       blankW: Math.max(0, (tGW - (tw * 10)) / 10).toFixed(1), 
@@ -562,6 +588,14 @@ export default function PosterGridEditor() {
                     <Badge className="bg-primary text-white text-[10px] font-black px-2 py-0.5 border-none shadow-sm">{(customRollLength/10).toFixed(1)} cm</Badge>
                   </div>
                   <p className="text-[8px] text-muted-foreground font-medium leading-tight">{t.cutLengthDesc}</p>
+                </div>
+
+                <div className="flex flex-col gap-2 pt-2 border-t border-primary/20">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="single-page" className="text-[10px] font-black uppercase text-primary cursor-pointer">{t.singlePageExport}</Label>
+                    <Switch id="single-page" checked={singlePageExport} onCheckedChange={setSinglePageExport} className="scale-75" />
+                  </div>
+                  <p className="text-[8px] text-muted-foreground leading-tight italic">{t.singlePageExportDesc}</p>
                 </div>
               </div>
             </div>
@@ -693,10 +727,10 @@ export default function PosterGridEditor() {
                       </div>
                       <Separator orientation="vertical" className="h-6 lg:h-8 opacity-50" />
                       <div className="flex flex-col">
-                        <span className="text-[6px] lg:text-[9px] font-black text-muted-foreground uppercase tracking-widest leading-none mb-1">{t.paper}</span>
+                        <span className="text-[6px] lg:text-[9px] font-black text-muted-foreground uppercase tracking-widest leading-none mb-1">{t.totalArea}</span>
                         <div className="flex items-center gap-1.5 lg:gap-2">
                           <FileText className="h-2.5 w-2.5 lg:h-3.5 lg:w-3.5 text-amber-600" />
-                          <span className="text-xs lg:text-base font-black text-foreground uppercase">{physicalInfo.paperName}</span>
+                          <span className="text-xs lg:text-base font-black text-foreground uppercase">{physicalInfo.m2} m²</span>
                         </div>
                       </div>
                       <Separator orientation="vertical" className="h-6 lg:h-8 opacity-50" />

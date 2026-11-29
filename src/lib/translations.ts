@@ -33,7 +33,7 @@ export const translations = {
     outline: 'Draw Panel Outline',
     finalMeasures: 'Target Dimensions',
     blankSpace: 'Blank Space',
-    totalArea: 'Total Area',
+    totalArea: 'Paper Area',
     panelArea: 'Print Area/Panel',
     optimizationNote: 'Smart Optimization: System is using the most efficient layout.',
     keepAspectRatio: 'Keep Aspect Ratio',
@@ -53,6 +53,8 @@ export const translations = {
     rollWidth: 'Roll Width (Fixed)',
     rollLength: 'Cut Length (Variable)',
     rollDesc: 'Ideal for plotters. Fixed dimension is roll width; variable is the length you want to cut.',
+    singlePageExport: 'Export as Single Strip',
+    singlePageExportDesc: 'Combines all panels into one long page for continuous roll printing.',
     // Home translations
     heroBadge: 'Flagship Tool: Poster Grid',
     heroTitlePrefix: 'Automate your ',
@@ -293,7 +295,7 @@ export const translations = {
     outline: 'Dibujar Contorno de Panel',
     finalMeasures: 'Dimensiones Reales',
     blankSpace: 'Espacio en Blanco',
-    totalArea: 'Área Total',
+    totalArea: 'Área de Papel',
     panelArea: 'Área Impresión/Panel',
     optimizationNote: 'Optimización Inteligente: El sistema calculó la orientación más eficiente.',
     keepAspectRatio: 'Mantener Proporción',
@@ -313,6 +315,8 @@ export const translations = {
     rollWidth: 'Ancho de Rollo (Fijo)',
     rollLength: 'Largo de Corte (Variable)',
     rollDesc: 'Ideal para plotters. La dimensión fija es el ancho del rollo; la variable es el largo que desees cortar.',
+    singlePageExport: 'Exportar como Tira Única',
+    singlePageExportDesc: 'Combina todos los paneles en una sola página larga para impresión continua en rollo.',
     // Home translations
     heroBadge: 'Herramienta Estrella: Cuadrícula Poster',
     heroTitlePrefix: 'Automatiza tu ',
@@ -525,5 +529,4 @@ export const translations = {
     contactButton: 'Ver Portafolio del Desarrollador'
   }
 };
-
 
