@@ -55,8 +55,8 @@ export function ImageUploader({ onImageUpload, language, t }: ImageUploaderProps
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "relative flex flex-col items-center justify-center w-full h-full min-h-[300px] md:min-h-[400px] border-2 border-dashed rounded-xl transition-all duration-300 cursor-pointer group",
-        isDragging ? "border-accent bg-accent/5" : "border-border hover:border-primary/50 hover:bg-primary/5",
+        "relative flex flex-col items-center justify-center w-full min-h-[320px] border-4 border-dashed rounded-[3rem] transition-all duration-300 cursor-pointer group shadow-2xl",
+        isDragging ? "border-primary bg-primary/5 scale-[1.02]" : "border-border hover:border-primary/40 hover:bg-primary/5",
         "bg-card/50 backdrop-blur-sm"
       )}
     >
@@ -68,22 +68,22 @@ export function ImageUploader({ onImageUpload, language, t }: ImageUploaderProps
         onChange={handleFileInput}
       />
       
-      <div className="flex flex-col items-center space-y-4 text-center p-8 pointer-events-none">
-        <div className="p-4 bg-primary/10 rounded-full group-hover:scale-110 transition-transform duration-300">
-          <Upload className="h-10 w-10 text-primary" />
+      <div className="flex flex-col items-center space-y-6 text-center p-8 pointer-events-none">
+        <div className="p-6 bg-primary/10 rounded-full group-hover:scale-110 transition-transform duration-300 shadow-inner">
+          <Upload className="h-12 w-12 text-primary" />
         </div>
         <div className="space-y-2">
-          <h3 className="text-xl font-headline font-semibold">{t.upload}</h3>
-          <p className="text-muted-foreground text-sm max-w-[250px]">
+          <h3 className="text-2xl font-headline font-black uppercase tracking-tight text-foreground">{t.upload}</h3>
+          <p className="text-muted-foreground text-sm font-bold opacity-70">
             {t.dragDrop}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" className="font-bold">
+          <Button variant="secondary" className="font-black rounded-2xl px-10 h-12 shadow-xl border-2 border-border/50 uppercase tracking-widest text-xs">
             {t.upload}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[10px] font-black text-muted-foreground/60 uppercase tracking-[0.2em] max-w-[280px]">
           PNG, JPG or WebP. Max 50MB para impresiones de alta resolución.
         </p>
       </div>
