@@ -386,7 +386,7 @@ export default function CollageEditor() {
       setSectionSplits(newSplits);
       return;
     }
-    if (isDraggingHeaderColSplitter !== null) {
+    if (isDraggingHeaderHeaderColSplitter !== null) {
       const mouseX = clientX - rect.left;
       const mouseXPercent = (mouseX / rect.width) * 100;
       const col1 = headerColumns[isDraggingHeaderColSplitter];
@@ -909,11 +909,17 @@ export default function CollageEditor() {
                                 setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY });
                               }
                             }}
+                            onMouseDown={(e) => {
+                              if (editMode === 'move-image') {
+                                setDraggedImageId(img.id);
+                                setDragStartPos({ x: e.clientX, y: e.clientY });
+                              }
+                            }}
                             className={cn(
                               "absolute overflow-hidden group/img transition-all select-none", 
                               editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20",
                               editMode === 'move-image' && "cursor-move hover:z-30",
-                              isBeingDragged && "opacity-40 scale-95 grayscale blur-[1px]",
+                              isBeingDragged && "opacity-40 scale-95 grayscale blur-[1px] shadow-2xl z-50",
                               isDragOver && "z-40"
                             )} 
                             style={{ 
@@ -1164,4 +1170,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
