@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useDeferredValue, useMemo } from "react";
@@ -71,7 +70,7 @@ const PAPER_DIMENSIONS: Record<string, { width: number; height: number; format: 
 
 const DEFAULT_MAX_CM = 200;
 const GIANT_MAX_CM = 1000;
-const MAX_ROLL_LENGTH_MM = 10000; // Extendemos a 10 metros
+const MAX_ROLL_LENGTH_MM = 10000;
 
 export default function PosterGridEditor() {
   const [mounted, setMounted] = useState(false);
@@ -293,7 +292,7 @@ export default function PosterGridEditor() {
         paperH = orientation === 'portrait' ? Math.max(paperBase.width, paperBase.height) : Math.min(paperBase.width, paperBase.height);
       }
 
-      const totalM2 = (paperW * paperH * totalPanels) / 1,000,000;
+      const totalM2 = (paperW * paperH * totalPanels) / 1000000;
       
       const pdfFormat = singlePageExport 
         ? (orientation === 'portrait' ? [paperW, paperH * totalPanels] : [paperW * totalPanels, paperH])
@@ -453,7 +452,7 @@ export default function PosterGridEditor() {
     const tGW = (cols * eW) + ovMm; 
     const tGH = (rows * eH) + ovMm;
 
-    const totalM2 = (p.width * p.height * rows * cols) / 1,000,000;
+    const totalM2 = (p.width * p.height * rows * cols) / 1000000;
 
     return { 
       imgW: tw.toFixed(1), 
