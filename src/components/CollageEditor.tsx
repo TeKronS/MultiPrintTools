@@ -136,10 +136,6 @@ const BASE_EXPORT_WIDTH = 1920;
 
 type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
 
-/**
- * Advanced Flow Layout with multi-row optimization.
- * Calculates how many rows are needed to keep images large and professional.
- */
 function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number): CellLayout[] {
   if (imgs.length === 0) return [];
   
@@ -336,7 +332,7 @@ export default function CollageEditor() {
     return layout;
   }, [hasHeader, headerHeight, numSections, sectionSplits]);
 
-  const handleGlobalMouseMove = (e: React.MouseEvent) => {
+  const handleGlobalMove = (clientX: number, clientY: number) => {
     if (!previewRef.current) return;
     const rect = previewRef.current.getBoundingClientRect();
     
@@ -344,8 +340,8 @@ export default function CollageEditor() {
       const container = document.getElementById('crop-container')?.getBoundingClientRect();
       if (!container) return;
       
-      const dx = ((e.clientX - dragStartPos.x) / container.width) * 100;
-      const dy = ((e.clientY - dragStartPos.y) / container.height) * 100;
+      const dx = ((clientX - dragStartPos.x) / container.width) * 100;
+      const dy = ((clientY - dragStartPos.y) / container.height) * 100;
       
       let next = { ...initialCrop };
       if (cropDragType === 'move') {
@@ -368,13 +364,13 @@ export default function CollageEditor() {
     }
 
     if (isDraggingHeaderHeightSplitter) {
-      const mouseY = e.clientY - rect.top;
+      const mouseY = clientY - rect.top;
       const mouseYPercent = Math.max(5, Math.min(40, (mouseY / rect.height) * 100));
       setHeaderHeight(mouseYPercent);
       return;
     }
     if (isDraggingSplitter !== null) {
-      const mouseY = e.clientY - rect.top;
+      const mouseY = clientY - rect.top;
       const mouseYPercent = (mouseY / rect.height) * 100;
       const baseTop = hasHeader ? headerHeight : 0;
       if (mouseYPercent <= baseTop || mouseYPercent >= 100) return;
@@ -391,7 +387,7 @@ export default function CollageEditor() {
       return;
     }
     if (isDraggingHeaderColSplitter !== null) {
-      const mouseX = e.clientX - rect.left;
+      const mouseX = clientX - rect.left;
       const mouseXPercent = (mouseX / rect.width) * 100;
       const col1 = headerColumns[isDraggingHeaderColSplitter];
       const col2 = headerColumns[isDraggingHeaderColSplitter + 1];
@@ -406,16 +402,64 @@ export default function CollageEditor() {
       setHeaderColumns(newCols);
       return;
     }
+
+    if (draggedImageId && editMode === 'move-image') {
+      const elAtPoint = document.elementFromPoint(clientX, clientY);
+      const imgEl = elAtPoint?.closest('[data-sticker-id]');
+      if (imgEl) {
+        const id = imgEl.getAttribute('data-sticker-id');
+        if (id && id !== draggedImageId) {
+          const r = imgEl.getBoundingClientRect();
+          const xPos = clientX - r.left;
+          setDragOverImageId(id);
+          setDropPosition(xPos < r.width / 2 ? 'left' : 'right');
+        }
+      } else {
+        setDragOverImageId(null);
+        setDropPosition(null);
+      }
+    }
+  };
+
+  const handleGlobalMouseMove = (e: React.MouseEvent) => handleGlobalMove(e.clientX, e.clientY);
+  const handleGlobalTouchMove = (e: React.TouchEvent) => {
+    if (isDraggingSplitter !== null || isDraggingHeaderColSplitter !== null || isDraggingHeaderHeightSplitter || isDraggingCrop || draggedImageId) {
+      if (e.cancelable) e.preventDefault();
+      const touch = e.touches[0];
+      handleGlobalMove(touch.clientX, touch.clientY);
+    }
   };
 
   const handleGlobalMouseUp = () => {
+    if (draggedImageId && editMode === 'move-image') {
+      const targetSection = activeSection; 
+      finalizeMove(draggedImageId, targetSection);
+    }
     setIsDraggingSplitter(null);
     setIsDraggingHeaderColSplitter(null);
     setIsDraggingHeaderHeightSplitter(false);
     setIsDraggingCrop(false);
     setCropDragType(null);
+    setDraggedImageId(null);
     setDragOverImageId(null);
     setDropPosition(null);
+  };
+
+  const finalizeMove = (id: string, targetSectionId: number) => {
+    setImages(prev => {
+      const draggedImg = prev.find(img => img.id === id);
+      if (!draggedImg) return prev;
+      let newImages = prev.filter(img => img.id !== id);
+      if (dragOverImageId) {
+        const targetIdx = newImages.findIndex(img => img.id === dragOverImageId);
+        const insertionIdx = dropPosition === 'left' ? targetIdx : targetIdx + 1;
+        const updatedImg = { ...draggedImg, sectionId: targetSectionId };
+        newImages.splice(insertionIdx, 0, updatedImg);
+        return newImages.map((img, i) => ({ ...img, order: i }));
+      } else {
+        return [...newImages, { ...draggedImg, sectionId: targetSectionId, order: Date.now() }];
+      }
+    });
   };
 
   const moveSection = (index: number, direction: 'up' | 'down') => {
@@ -455,31 +499,7 @@ export default function CollageEditor() {
     if (editMode !== 'move-image') return;
     e.preventDefault();
     const id = e.dataTransfer.getData('text/plain');
-    
-    setImages(prev => {
-      const draggedImg = prev.find(img => img.id === id);
-      if (!draggedImg) return prev;
-
-      let newImages = prev.filter(img => img.id !== id);
-      
-      if (dragOverImageId) {
-        const targetIdx = newImages.findIndex(img => img.id === dragOverImageId);
-        const insertionIdx = dropPosition === 'left' ? targetIdx : targetIdx + 1;
-        
-        const updatedImg = { ...draggedImg, sectionId: targetSectionId };
-        newImages.splice(insertionIdx, 0, updatedImg);
-        
-        // Re-calculate orders for the section
-        return newImages.map((img, i) => ({ ...img, order: i }));
-      } else {
-        // Just move to section end
-        return [...newImages, { ...draggedImg, sectionId: targetSectionId, order: Date.now() }];
-      }
-    });
-
-    setDraggedImageId(null);
-    setDragOverImageId(null);
-    setDropPosition(null);
+    finalizeMove(id, targetSectionId);
   };
 
   const handleExport = async () => {
@@ -563,7 +583,6 @@ export default function CollageEditor() {
           await new Promise(r => img.onload = r);
           
           ctx.save();
-          
           if (borderRadius > 0) {
             const r = borderRadius * scale;
             ctx.beginPath();
@@ -788,7 +807,13 @@ export default function CollageEditor() {
   const currentAdjustingImage = images.find(img => img.id === adjustingImageId);
 
   return (
-    <div className="flex flex-col h-screen bg-background font-body overflow-hidden transition-colors duration-300" onMouseMove={handleGlobalMouseMove} onMouseUp={handleGlobalMouseUp}>
+    <div 
+      className="flex flex-col h-screen bg-background font-body overflow-hidden transition-colors duration-300" 
+      onMouseMove={handleGlobalMouseMove} 
+      onMouseUp={handleGlobalMouseUp}
+      onTouchMove={handleGlobalTouchMove}
+      onTouchEnd={handleGlobalMouseUp}
+    >
       <header className="h-16 shrink-0 border-b border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-6 z-50">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="sm" className="gap-2 font-bold text-muted-foreground px-2 hover:bg-muted rounded-xl" onClick={handleHomeClick}>
@@ -830,12 +855,12 @@ export default function CollageEditor() {
                       col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" /> : <div className="w-full h-full flex items-center justify-center opacity-20 border-2 border-dashed border-primary/40 rounded-xl shadow-inner"><ImageIcon className="h-5 w-5" /></div>
                     )}
                     {idx < headerColumns.length - 1 && !showConfig && (
-                      <div className="absolute top-0 right-0 w-4 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}><div className="w-1 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full shadow-lg" /></div>
+                      <div className="absolute top-0 right-0 w-4 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}><div className="w-1 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full shadow-lg" /></div>
                     )}
                   </div>
                 ))}
                 {!showConfig && (
-                  <div className="absolute bottom-0 left-0 w-full h-4 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}><div className="w-10 h-1 bg-primary/30 group-hover/hsplit:bg-primary transition-colors rounded-full shadow-lg" /></div>
+                  <div className="absolute bottom-0 left-0 w-full h-4 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}><div className="w-10 h-1 bg-primary/30 group-hover/hsplit:bg-primary transition-colors rounded-full shadow-lg" /></div>
                 )}
               </div>
             )}
@@ -843,7 +868,6 @@ export default function CollageEditor() {
             {sectionsLayout.map((section, idx) => {
               const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
               const isActive = activeSection === section.id;
-              
               const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
               const justifiedLayout = getSmartLayout(sectionImages, 100, sectionHeightRelative);
               
@@ -874,9 +898,16 @@ export default function CollageEditor() {
                         return (
                           <div 
                             key={img.id} 
+                            data-sticker-id={img.id}
                             draggable={editMode === 'move-image'}
                             onDragStart={(e) => handleImageDragStart(e, img.id)}
                             onDragOver={(e) => handleImageDragOver(e, img.id)}
+                            onTouchStart={(e) => {
+                              if (editMode === 'move-image') {
+                                setDraggedImageId(img.id);
+                                setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY });
+                              }
+                            }}
                             className={cn(
                               "absolute overflow-hidden group/img transition-all", 
                               editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20",
@@ -889,7 +920,8 @@ export default function CollageEditor() {
                               top: `${layout.y}%`,
                               width: `${layout.w}%`, 
                               height: `${layout.h}%`, 
-                              padding: `${pad}px` 
+                              padding: `${pad}px`,
+                              touchAction: editMode === 'move-image' ? 'none' : 'auto'
                             }} 
                             onClick={(e) => { 
                               if (editMode === 'adjust') {
@@ -915,7 +947,6 @@ export default function CollageEditor() {
                                 draggable={false} 
                               />
                               
-                              {/* Move Mode Indicator */}
                               {editMode === 'move-image' && !isBeingDragged && (
                                 <div className="absolute inset-0 bg-primary/0 hover:bg-primary/10 transition-colors pointer-events-none border-2 border-transparent group-hover/img:border-primary/40 flex items-center justify-center">
                                   <Move className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow-md" />
@@ -923,7 +954,6 @@ export default function CollageEditor() {
                               )}
                             </div>
 
-                            {/* Drop insertion line indicator */}
                             {isDragOver && dropPosition && (
                               <div 
                                 className={cn(
@@ -953,7 +983,7 @@ export default function CollageEditor() {
                   )}
 
                   {idx < sectionsLayout.length - 1 && !showConfig && editMode === 'none' && (
-                    <div className="absolute bottom-0 left-0 w-full h-10 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter pointer-events-auto" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }}>
+                    <div className="absolute bottom-0 left-0 w-full h-10 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter pointer-events-auto" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}>
                       <div className="w-[50px] h-2 bg-primary/20 rounded-full group-hover/splitter:bg-primary transition-all duration-300 flex items-center justify-center shadow-2xl border-2 border-white">
                          <div className="w-1 h-1 bg-white rounded-full mx-1" /><div className="w-1 h-1 bg-white rounded-full mx-1" /><div className="w-1 h-1 bg-white rounded-full mx-1" />
                       </div>
@@ -995,7 +1025,12 @@ export default function CollageEditor() {
           <div className="flex-1 p-4 md:p-10 flex flex-col md:flex-row gap-6 md:gap-10 bg-background overflow-y-auto">
              {currentAdjustingImage && (
                <>
-                  <div className="flex-1 w-full bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0 min-h-[300px]" id="crop-container">
+                  <div 
+                    className="flex-1 w-full bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0 min-h-[300px]" 
+                    id="crop-container"
+                    onMouseMove={handleGlobalMouseMove}
+                    onTouchMove={handleGlobalTouchMove}
+                  >
                     <img 
                       src={currentAdjustingImage.url} 
                       className="w-full h-full object-contain select-none opacity-40 transition-opacity group-hover/crop:opacity-50" 
@@ -1007,15 +1042,35 @@ export default function CollageEditor() {
                       className="absolute border-4 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move transition-colors hover:border-primary/70 z-[60]" 
                       style={{ left: `${currentAdjustingImage.crop.x}%`, top: `${currentAdjustingImage.crop.y}%`, width: `${currentAdjustingImage.crop.width}%`, height: `${currentAdjustingImage.crop.height}%` }}
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('move'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                      onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('move'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
                     >
                       <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-40 pointer-events-none">
                          {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
                       </div>
                       
-                      <div className="absolute -top-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -top-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
-                      <div className="absolute -bottom-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      <div 
+                        className="absolute -top-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
+                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      
+                      <div 
+                        className="absolute -top-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
+                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      
+                      <div 
+                        className="absolute -bottom-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
+                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      
+                      <div 
+                        className="absolute -bottom-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
+                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
                       
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
                         <img src={currentAdjustingImage.url} className="absolute max-w-none" style={{ width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` }} />

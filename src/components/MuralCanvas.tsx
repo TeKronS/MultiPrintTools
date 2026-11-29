@@ -141,12 +141,25 @@ export const MuralCanvas = memo(function MuralCanvas({
     setStartPos({ x: e.clientX - offset.x, y: e.clientY - offset.y });
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    setIsDragging(true);
+    setStartPos({ x: touch.clientX - offset.x, y: touch.clientY - offset.y });
+  };
+
+  const handleMove = (clientX: number, clientY: number) => {
     if (!isDragging) return;
     setOffset({
-      x: e.clientX - startPos.x,
-      y: e.clientY - startPos.y
+      x: clientX - startPos.x,
+      y: clientY - startPos.y
     });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => handleMove(e.clientX, e.clientY);
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging) return;
+    const touch = e.touches[0];
+    handleMove(touch.clientX, touch.clientY);
   };
 
   if (!imageUrl) return null;
@@ -162,6 +175,10 @@ export const MuralCanvas = memo(function MuralCanvas({
       onMouseMove={handleMouseMove}
       onMouseUp={() => setIsDragging(false)}
       onMouseLeave={() => setIsDragging(false)}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={() => setIsDragging(false)}
+      style={{ touchAction: 'none' }}
     >
       <div 
         className="relative origin-center pointer-events-auto will-change-transform"
