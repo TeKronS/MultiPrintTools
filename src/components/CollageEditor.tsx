@@ -234,6 +234,11 @@ export default function CollageEditor() {
   const [isDraggingHeaderHeightSplitter, setIsDraggingHeaderHeightSplitter] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
+  // Drag and Drop ordering states
+  const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
+  const [dragOverImageId, setDragOverImageId] = useState<string | null>(null);
+  const [dropPosition, setDropPosition] = useState<'left' | 'right' | null>(null);
+
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [cropDragType, setCropDragType] = useState<'move' | 'nw' | 'ne' | 'sw' | 'se' | null>(null);
   const [dragStartPos, setDragStartPos] = useState({ x: 0, y: 0 });
@@ -409,6 +414,8 @@ export default function CollageEditor() {
     setIsDraggingHeaderHeightSplitter(false);
     setIsDraggingCrop(false);
     setCropDragType(null);
+    setDragOverImageId(null);
+    setDropPosition(null);
   };
 
   const moveSection = (index: number, direction: 'up' | 'down') => {
@@ -430,17 +437,49 @@ export default function CollageEditor() {
 
   const handleImageDragStart = (e: React.DragEvent, id: string) => {
     if (editMode !== 'move-image') return;
+    setDraggedImageId(id);
     e.dataTransfer.setData('text/plain', id);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleImageDragOver = (e: React.DragEvent, id: string) => {
+    if (editMode !== 'move-image' || id === draggedImageId) return;
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    setDragOverImageId(id);
+    setDropPosition(x < rect.width / 2 ? 'left' : 'right');
   };
 
   const handleImageDrop = (e: React.DragEvent, targetSectionId: number) => {
     if (editMode !== 'move-image') return;
     e.preventDefault();
     const id = e.dataTransfer.getData('text/plain');
-    setImages(prev => prev.map(img => {
-      if (img.id === id) return { ...img, sectionId: targetSectionId, order: Date.now() }; 
-      return img;
-    }));
+    
+    setImages(prev => {
+      const draggedImg = prev.find(img => img.id === id);
+      if (!draggedImg) return prev;
+
+      let newImages = prev.filter(img => img.id !== id);
+      
+      if (dragOverImageId) {
+        const targetIdx = newImages.findIndex(img => img.id === dragOverImageId);
+        const insertionIdx = dropPosition === 'left' ? targetIdx : targetIdx + 1;
+        
+        const updatedImg = { ...draggedImg, sectionId: targetSectionId };
+        newImages.splice(insertionIdx, 0, updatedImg);
+        
+        // Re-calculate orders for the section
+        return newImages.map((img, i) => ({ ...img, order: i }));
+      } else {
+        // Just move to section end
+        return [...newImages, { ...draggedImg, sectionId: targetSectionId, order: Date.now() }];
+      }
+    });
+
+    setDraggedImageId(null);
+    setDragOverImageId(null);
+    setDropPosition(null);
   };
 
   const handleExport = async () => {
@@ -814,7 +853,8 @@ export default function CollageEditor() {
                   className={cn(
                     "absolute left-0 w-full transition-all cursor-pointer group", 
                     !showConfig && "border-b border-dashed border-primary/20",
-                    "hover:bg-primary/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(22,101,52,0.1)]"
+                    "hover:bg-primary/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(22,101,52,0.1)]",
+                    draggedImageId && "bg-primary/[0.02]"
                   )} 
                   style={{ top: `${section.top}%`, height: `${section.height}%` }}
                   onDragOver={(e) => e.preventDefault()}
@@ -828,15 +868,21 @@ export default function CollageEditor() {
                       {sectionImages.map((img, i) => {
                         const layout = justifiedLayout[i];
                         const pad = spacing * PX_PER_CM_PREVIEW;
+                        const isBeingDragged = draggedImageId === img.id;
+                        const isDragOver = dragOverImageId === img.id;
                         
                         return (
                           <div 
                             key={img.id} 
                             draggable={editMode === 'move-image'}
                             onDragStart={(e) => handleImageDragStart(e, img.id)}
+                            onDragOver={(e) => handleImageDragOver(e, img.id)}
                             className={cn(
                               "absolute overflow-hidden group/img transition-all", 
-                              editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20"
+                              editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20",
+                              editMode === 'move-image' && "cursor-move hover:z-30",
+                              isBeingDragged && "opacity-40 scale-95 grayscale blur-[1px]",
+                              isDragOver && "z-40"
                             )} 
                             style={{ 
                               left: `${layout.x}%`, 
@@ -868,7 +914,24 @@ export default function CollageEditor() {
                                 }} 
                                 draggable={false} 
                               />
+                              
+                              {/* Move Mode Indicator */}
+                              {editMode === 'move-image' && !isBeingDragged && (
+                                <div className="absolute inset-0 bg-primary/0 hover:bg-primary/10 transition-colors pointer-events-none border-2 border-transparent group-hover/img:border-primary/40 flex items-center justify-center">
+                                  <Move className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow-md" />
+                                </div>
+                              )}
                             </div>
+
+                            {/* Drop insertion line indicator */}
+                            {isDragOver && dropPosition && (
+                              <div 
+                                className={cn(
+                                  "absolute top-0 bottom-0 w-1.5 bg-primary shadow-[0_0_15px_rgba(22,101,52,0.8)] z-50 animate-pulse rounded-full",
+                                  dropPosition === 'left' ? "left-0" : "right-0"
+                                )} 
+                              />
+                            )}
                           </div>
                         );
                       })}
