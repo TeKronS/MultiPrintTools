@@ -408,12 +408,17 @@ export default function PosterGridEditor() {
       }
       
       const rollType = isA4Snap ? "A4" : isLetterSnap ? "Carta" : "Personalizado";
-      const cutLengthStr = ((customRollLength + 10) / 10).toFixed(1);
+      
+      const totalLengthMm = singlePageExport 
+        ? (orientation === 'portrait' ? paperH * totalPanels : paperW * totalPanels)
+        : (orientation === 'portrait' ? paperH : paperW);
+        
+      const cutLengthStr = (totalLengthMm / 10).toFixed(1);
       const imgW = parseNum(targetWidth).toFixed(1);
       const imgH = parseNum(targetHeight).toFixed(1);
 
       const fileName = isRoll 
-        ? `Rollo_${rollType}_m2_${totalM2.toFixed(3)}_CORTE_${cutLengthStr}cm_Imagen_${imgW}x${imgH}cm_MultiPrint.pdf`
+        ? `Rollo_${rollType}_m2_${totalM2.toFixed(3)}_CORTE_TOTAL_${cutLengthStr}cm_Imagen_${imgW}x${imgH}cm_MultiPrint.pdf`
         : `PosterGrid_${imgW}x${imgH}cm_${paperSize.replace(/\s/g, '')}_MultiPrint.pdf`;
         
       pdf.save(fileName);
@@ -452,20 +457,26 @@ export default function PosterGridEditor() {
     const tGW = (cols * eW) + ovMm; 
     const tGH = (rows * eH) + ovMm;
 
-    const totalM2 = (p.width * p.height * rows * cols) / 1000000;
+    const totalPanels = rows * cols;
+    const totalM2 = (p.width * p.height * totalPanels) / 1000000;
+    
+    const totalLengthMm = singlePageExport 
+      ? (orientation === 'portrait' ? p.height * totalPanels : p.width * totalPanels)
+      : (orientation === 'portrait' ? p.height : p.width);
 
     return { 
       imgW: tw.toFixed(1), 
       imgH: th.toFixed(1), 
       paperName: paperSize,
-      panels: rows * cols,
+      panels: totalPanels,
       m2: totalM2.toFixed(3),
+      totalLength: (totalLengthMm / 10).toFixed(1),
       printableW: (pW / 10).toFixed(1), 
       printableH: (pH / 10).toFixed(1), 
       blankW: Math.max(0, (tGW - (tw * 10)) / 10).toFixed(1), 
       blankH: Math.max(0, (tGH - (th * 10)) / 10).toFixed(1) 
     };
-  }, [image, rows, cols, overlap, marginV, marginH, paperSize, orientation, targetWidth, targetHeight, customRollWidth, customRollLength]);
+  }, [image, rows, cols, overlap, marginV, marginH, paperSize, orientation, targetWidth, targetHeight, customRollWidth, customRollLength, singlePageExport]);
 
   const renderSettings = () => {
     const isSnapped = isLetterSnap || isA4Snap;
@@ -629,6 +640,40 @@ export default function PosterGridEditor() {
             <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase text-muted-foreground cursor-pointer" htmlFor="o-switch">{t.outline}</Label><Switch id="o-switch" checked={showOutline} onCheckedChange={setShowOutline} className="bg-muted scale-75" /></div>
           </div>
         </div>
+        
+        {physicalInfo && (
+          <div className="p-4 bg-card/90 rounded-xl border border-border shadow-xl space-y-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{t.technicalSummary}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+               <div className="space-y-0.5">
+                  <span className="text-[8px] font-bold text-muted-foreground uppercase block">{t.panels}</span>
+                  <span className="text-xs font-black text-primary">{physicalInfo.panels} {t.sheets}</span>
+               </div>
+               <div className="space-y-0.5 text-right">
+                  <span className="text-[8px] font-bold text-muted-foreground uppercase block">{t.totalArea}</span>
+                  <span className="text-xs font-black text-foreground">{physicalInfo.m2} m²</span>
+               </div>
+               <div className="space-y-0.5">
+                  <span className="text-[8px] font-bold text-muted-foreground uppercase block">{singlePageExport ? (lang === 'es' ? 'Largo Total de Tira' : 'Total Strip Length') : t.cutLengthLabel}</span>
+                  <span className="text-xs font-black text-amber-600">{physicalInfo.totalLength} cm</span>
+               </div>
+               <div className="space-y-0.5 text-right">
+                  <span className="text-[8px] font-bold text-muted-foreground uppercase block">{t.image}</span>
+                  <span className="text-xs font-black text-foreground">{physicalInfo.imgW}x{physicalInfo.imgH} cm</span>
+               </div>
+            </div>
+            <Separator className="opacity-20" />
+            <div className="flex justify-between items-center">
+               <span className="text-[8px] font-bold text-muted-foreground uppercase">{t.blankSpace}</span>
+               <span className={cn("text-[9px] font-black", Number(physicalInfo.blankW) > 0 || Number(physicalInfo.blankH) > 0 ? "text-accent" : "text-muted-foreground")}>
+                 +{physicalInfo.blankW}w / +{physicalInfo.blankH}h cm
+               </span>
+            </div>
+          </div>
+        )}
         
         <Collapsible open={isInfoOpen} onOpenChange={setIsInfoOpen} className="mt-8">
           <CollapsibleTrigger asChild>
