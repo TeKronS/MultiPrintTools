@@ -852,7 +852,7 @@ export default function CollageEditor() {
                     {col.type === 'text' ? (
                       <span className={cn("text-[11px] font-black uppercase tracking-widest leading-none", (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'text-white' : 'text-foreground')}>{col.content}</span>
                     ) : (
-                      col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" /> : <div className="w-full h-full flex items-center justify-center opacity-20 border-2 border-dashed border-primary/40 rounded-xl shadow-inner"><ImageIcon className="h-5 w-5" /></div>
+                      col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" draggable={false} onContextMenu={(e) => e.preventDefault()} /> : <div className="w-full h-full flex items-center justify-center opacity-20 border-2 border-dashed border-primary/40 rounded-xl shadow-inner"><ImageIcon className="h-5 w-5" /></div>
                     )}
                     {idx < headerColumns.length - 1 && !showConfig && (
                       <div className="absolute top-0 right-0 w-4 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}><div className="w-1 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full shadow-lg" /></div>
@@ -902,6 +902,7 @@ export default function CollageEditor() {
                             draggable={editMode === 'move-image'}
                             onDragStart={(e) => handleImageDragStart(e, img.id)}
                             onDragOver={(e) => handleImageDragOver(e, img.id)}
+                            onContextMenu={(e) => e.preventDefault()}
                             onTouchStart={(e) => {
                               if (editMode === 'move-image') {
                                 setDraggedImageId(img.id);
@@ -909,7 +910,7 @@ export default function CollageEditor() {
                               }
                             }}
                             className={cn(
-                              "absolute overflow-hidden group/img transition-all", 
+                              "absolute overflow-hidden group/img transition-all select-none", 
                               editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20",
                               editMode === 'move-image' && "cursor-move hover:z-30",
                               isBeingDragged && "opacity-40 scale-95 grayscale blur-[1px]",
@@ -921,7 +922,8 @@ export default function CollageEditor() {
                               width: `${layout.w}%`, 
                               height: `${layout.h}%`, 
                               padding: `${pad}px`,
-                              touchAction: editMode === 'move-image' ? 'none' : 'auto'
+                              touchAction: editMode === 'move-image' ? 'none' : 'auto',
+                              WebkitTouchCallout: 'none'
                             }} 
                             onClick={(e) => { 
                               if (editMode === 'adjust') {
@@ -934,7 +936,7 @@ export default function CollageEditor() {
                               <img 
                                 src={img.url} 
                                 alt="" 
-                                className="w-full h-full object-cover transition-transform duration-500" 
+                                className="w-full h-full object-cover transition-transform duration-500 pointer-events-none" 
                                 style={{ 
                                   objectPosition: `${img.crop.x}% ${img.crop.y}%`,
                                   width: `${(100 / img.crop.width) * 100}%`,
@@ -945,6 +947,7 @@ export default function CollageEditor() {
                                   top: `-${(img.crop.y / img.crop.height) * 100}%`
                                 }} 
                                 draggable={false} 
+                                onContextMenu={(e) => e.preventDefault()}
                               />
                               
                               {editMode === 'move-image' && !isBeingDragged && (
@@ -1026,15 +1029,18 @@ export default function CollageEditor() {
              {currentAdjustingImage && (
                <>
                   <div 
-                    className="flex-1 w-full bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0 min-h-[300px]" 
+                    className="flex-1 w-full bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0 min-h-[300px] select-none" 
                     id="crop-container"
                     onMouseMove={handleGlobalMouseMove}
                     onTouchMove={handleGlobalTouchMove}
+                    onContextMenu={(e) => e.preventDefault()}
+                    style={{ WebkitTouchCallout: 'none' }}
                   >
                     <img 
                       src={currentAdjustingImage.url} 
-                      className="w-full h-full object-contain select-none opacity-40 transition-opacity group-hover/crop:opacity-50" 
+                      className="w-full h-full object-contain select-none opacity-40 transition-opacity group-hover/crop:opacity-50 pointer-events-none" 
                       draggable={false} 
+                      onContextMenu={(e) => e.preventDefault()}
                     />
                     <div className="absolute inset-0 bg-black/50 pointer-events-none" />
                     
@@ -1073,7 +1079,7 @@ export default function CollageEditor() {
                       ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
                       
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
-                        <img src={currentAdjustingImage.url} className="absolute max-w-none" style={{ width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` }} />
+                        <img src={currentAdjustingImage.url} className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` }} draggable={false} onContextMenu={(e) => e.preventDefault()} />
                       </div>
                     </div>
                   </div>
@@ -1158,3 +1164,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
