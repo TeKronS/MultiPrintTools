@@ -176,7 +176,7 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
 
       const rowW = totalAspect * h;
       const remainingW = containerWidth - rowW;
-      const gap = remainingW / (rowSize + 1);
+      const gap = (rowSize > 0) ? (remainingW / (rowSize + 1)) : 0;
       
       let currentX = gap;
       for (let i = 0; i < rowSize; i++) {
@@ -220,7 +220,7 @@ export default function CollageEditor() {
   const [sectionSplits, setSectionSplits] = useState<number[]>(new Array(10).fill(50)); 
   const [images, setImages] = useState<CollageImage[]>([]);
   const [activeSection, setActiveSection] = useState(1);
-  const [spacing, setSpacing] = useState(0.1); 
+  const [spacing, setSpacing] = useState(0); 
   const [borderRadius, setBorderRadius] = useState(0); 
   const [bgColor, setBgColor] = useState('#ffffff');
   const [activeGradient, setActiveGradient] = useState('none');
@@ -249,7 +249,7 @@ export default function CollageEditor() {
     if (isMenuOpen) {
       window.history.pushState({ menuOpen: true }, '');
     }
-    const handlePopState = (e: PopStateEvent) => {
+    const handlePopState = () => {
       if (isMenuOpen) setIsMenuOpen(false);
     };
     window.addEventListener('popstate', handlePopState);
@@ -981,36 +981,35 @@ export default function CollageEditor() {
       </Dialog>
 
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
-        <DialogContent className="max-w-md w-[95vw] max-h-[95vh] rounded-[2rem] md:rounded-[3rem] p-6 md:p-10 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300 flex flex-col">
-          <DialogHeader className="space-y-2 md:space-y-4 shrink-0">
-             <div className="w-12 h-12 md:w-16 md:h-16 bg-primary/10 rounded-[1.25rem] md:rounded-[1.5rem] flex items-center justify-center mx-auto mb-1 md:mb-2 shadow-inner border border-primary/20"><LayoutGrid className="h-6 w-6 md:h-8 md:w-8 text-primary" /></div>
-             <DialogTitle className="text-xl md:text-3xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
-             <DialogDescription className="text-center font-bold text-muted-foreground text-xs md:text-sm">Configura el lienzo perfecto para tu nueva composición.</DialogDescription>
+        <DialogContent className="max-w-md w-[95vw] max-h-[95vh] rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-6 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300 flex flex-col">
+          <DialogHeader className="space-y-1 shrink-0">
+             <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1 shadow-inner border border-primary/20"><LayoutGrid className="h-5 w-5 text-primary" /></div>
+             <DialogTitle className="text-lg md:text-xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto py-4 md:py-8 space-y-6 md:space-y-8 pr-2">
-             <div className="space-y-4">
-                <Label className="text-[10px] md:text-[11px] font-black uppercase text-muted-foreground tracking-widest">Formato del Collage</Label>
-                <div className="grid grid-cols-3 gap-2 md:gap-4">
+          <div className="flex-1 overflow-y-auto py-2 space-y-4 pr-1">
+             <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Formato del Collage</Label>
+                <div className="grid grid-cols-3 gap-2">
                   {ASPECT_RATIOS.map(item => (
-                    <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-16 md:h-20 flex-col gap-1 md:gap-2 rounded-xl md:rounded-2xl shadow-xl active:scale-95 border-2 p-1" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4 md:h-6 md:w-6" /><span className="text-[7px] md:text-[9px] font-black uppercase text-center leading-tight">{t[item.label as keyof typeof t]}</span></Button>
+                    <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 md:h-16 flex-col gap-1 rounded-xl shadow-md active:scale-95 border-2 p-1" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[7px] md:text-[8px] font-black uppercase text-center leading-tight">{t[item.label as keyof typeof t]}</span></Button>
                   ))}
                 </div>
              </div>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                <div className="space-y-2 md:space-y-4">
-                   <Label className="text-[10px] md:text-[11px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label>
-                   <div className="flex items-center gap-3 bg-muted/60 p-2 md:p-3 rounded-xl md:rounded-2xl justify-between shadow-inner border-2 border-border/50"><span className="text-[10px] md:text-xs font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} /></div>
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                   <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label>
+                   <div className="flex items-center gap-2 bg-muted/60 p-2 rounded-xl justify-between shadow-inner border border-border/50"><span className="text-[9px] font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-75" /></div>
                 </div>
-                <div className="space-y-2 md:space-y-4">
-                   <Label className="text-[10px] md:text-[11px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
+                <div className="space-y-2">
+                   <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
                    <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-                      <SelectTrigger className="h-10 md:h-12 font-black rounded-xl md:rounded-2xl bg-muted/60 border-2 shadow-inner"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border shadow-inner"><SelectValue /></SelectTrigger>
                       <SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
                    </Select>
                 </div>
              </div>
           </div>
-          <DialogFooter className="shrink-0 pt-4"><Button className="w-full h-14 md:h-16 bg-primary hover:bg-primary/90 text-white font-black rounded-[1.25rem] md:rounded-[1.5rem] shadow-2xl shadow-primary/30 text-sm md:text-lg uppercase tracking-widest gap-3 active:scale-95" onClick={startProject}>Comenzar Diseño <Check className="h-5 w-5 md:h-7 md:w-7" /></Button></DialogFooter>
+          <DialogFooter className="shrink-0 pt-2"><Button className="w-full h-12 md:h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg shadow-primary/20 text-xs md:text-sm uppercase tracking-widest gap-2 active:scale-95" onClick={startProject}>Comenzar Diseño <Check className="h-4 w-4 md:h-5 md:w-5" /></Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -1041,4 +1040,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
