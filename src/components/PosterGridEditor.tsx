@@ -667,11 +667,11 @@ export default function PosterGridEditor() {
 
       <main className="flex-1 flex overflow-hidden relative">
         <section className={cn(
-          "flex-1 relative bg-muted/30 flex flex-col items-center overflow-y-auto lg:overflow-hidden",
+          "flex-1 relative bg-muted/30 flex flex-col items-center overflow-y-auto",
           !image ? "justify-center" : "justify-start"
         )}>
           {!image ? (
-            <div className="max-w-lg w-full px-6 py-12 lg:p-8 animate-fade-in text-center flex flex-col gap-6 lg:gap-8 my-auto">
+            <div className="max-w-lg w-full px-6 py-12 md:py-24 lg:p-8 animate-fade-in text-center flex flex-col gap-6 lg:gap-8 my-auto">
               <ImageUploader onImageUpload={handleImageUpload} language={lang} t={t} />
               <div className="space-y-2">
                 <h2 className="text-2xl lg:text-3xl font-headline font-black tracking-tighter">{t.preparePoster}</h2>
