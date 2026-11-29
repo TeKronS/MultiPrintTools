@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useDeferredValue, useMemo } from "react";
@@ -670,7 +671,7 @@ export default function PosterGridEditor() {
           !image ? "justify-center" : "justify-start"
         )}>
           {!image ? (
-            <div className="max-w-lg w-full px-6 lg:p-8 animate-fade-in text-center flex flex-col gap-6 lg:gap-8">
+            <div className="max-w-lg w-full px-6 py-12 lg:p-8 animate-fade-in text-center flex flex-col gap-6 lg:gap-8 my-auto">
               <ImageUploader onImageUpload={handleImageUpload} language={lang} t={t} />
               <div className="space-y-2">
                 <h2 className="text-2xl lg:text-3xl font-headline font-black tracking-tighter">{t.preparePoster}</h2>
