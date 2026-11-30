@@ -594,9 +594,9 @@ export default function CollageEditor() {
           const layout = justifiedLayout[i];
           
           const cellX = (layout.x / 100) * sWidth + pad;
-          const cellY = sTop + (layout.y / (section.height / 100)) * (sHeight / (100 / aspectRatio.ratio)) * 100 + pad;
+          const cellY = sTop + (layout.y / 100) * sHeight + pad;
           const cellW = (layout.w / 100) * sWidth - (pad * 2);
-          const cellH = (layout.h / (section.height / 100)) * (sHeight / (100 / aspectRatio.ratio)) * 100 - (pad * 2);
+          const cellH = (layout.h / 100) * sHeight - (pad * 2);
           
           if (cellW <= 0 || cellH <= 0) continue;
           
@@ -841,7 +841,7 @@ export default function CollageEditor() {
             <div className="p-6 border-t bg-muted/50 flex justify-end">
               <Button 
                 size="icon" 
-                className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-white animate-in zoom-in-95 duration-200"
+                className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-card animate-in zoom-in-95 duration-200"
                 onClick={() => setIsMenuOpen(false)}
               >
                 <Settings2 className="h-6 w-6" />
