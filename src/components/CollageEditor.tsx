@@ -817,7 +817,11 @@ export default function CollageEditor() {
       </div>
       <div className="flex gap-2">
         <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-          <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-white/20 active:scale-95" onClick={() => setIsMenuOpen(true)}>
+          <Button 
+            size="icon" 
+            className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-card active:scale-95" 
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+          >
             <Settings2 className="h-6 w-6" />
           </Button>
           <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] backdrop-blur-md shadow-2xl border-l border-border">
@@ -827,10 +831,13 @@ export default function CollageEditor() {
                <Button variant="ghost" size="icon" className="rounded-full shadow-md bg-background" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
             </SheetHeader>
             <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
-            <div className="p-6 border-t bg-muted/50">
-              <Button className="w-full h-12 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
-                {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                {t.exportJpg}
+            <div className="p-6 border-t bg-muted/50 flex justify-end">
+              <Button 
+                size="icon" 
+                className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-white animate-in zoom-in-95 duration-200"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <Settings2 className="h-6 w-6" />
               </Button>
             </div>
           </SheetContent>
@@ -848,18 +855,23 @@ export default function CollageEditor() {
       <header className="h-16 shrink-0 border-b border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-6 z-50">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="sm" className="gap-2 font-bold text-muted-foreground px-2 hover:bg-muted rounded-xl" onClick={handleHomeClick}>
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-4 w-4" /> 
             <span className="hidden sm:inline text-xs">Inicio</span>
           </Button>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 relative rounded-lg overflow-hidden border-2 bg-white dark:bg-slate-200 shadow-md"><Image src={logo} alt="Logo" fill className="object-contain" /></div>
-            <h1 className="text-xl font-headline font-black tracking-tighter text-primary uppercase">{t.collageTitle}</h1>
+            <h1 className="text-xl font-headline font-black tracking-tighter text-primary uppercase hidden sm:block">{t.collageTitle}</h1>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <ThemeToggle /><LanguageSelector language={lang} setLanguage={setLang} />
-          <Button className="hidden lg:flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-6 rounded-xl shadow-xl transition-all active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
-            {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{isExporting ? "..." : t.exportJpg}
+          <Button 
+            className="flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-4 sm:px-6 rounded-xl shadow-xl transition-all active:scale-95" 
+            onClick={handleExport} 
+            disabled={(images.length === 0 && !hasHeader) || isExporting}
+          >
+            {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            <span className="hidden xs:inline">{isExporting ? "..." : t.exportJpg}</span>
           </Button>
         </div>
       </header>
