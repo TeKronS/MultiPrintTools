@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { 
@@ -330,7 +330,48 @@ export default function CollageEditor() {
     return layout;
   }, [hasHeader, headerHeight, numSections, sectionSplits]);
 
-  const handleGlobalMove = (clientX: number, clientY: number) => {
+  const finalizeMove = (id: string, targetSectionId: number) => {
+    setImages(prev => {
+      const draggedImg = prev.find(img => img.id === id);
+      if (!draggedImg) return prev;
+      let newImages = prev.filter(img => img.id !== id);
+      if (dragOverImageId) {
+        const targetIdx = newImages.findIndex(img => img.id === dragOverImageId);
+        const insertionIdx = dropPosition === 'left' ? targetIdx : targetIdx + 1;
+        const updatedImg = { ...draggedImg, sectionId: targetSectionId };
+        newImages.splice(insertionIdx, 0, updatedImg);
+        return newImages.map((img, i) => ({ ...img, order: i }));
+      } else {
+        return [...newImages, { ...draggedImg, sectionId: targetSectionId, order: Date.now() }];
+      }
+    });
+  };
+
+  const handleGlobalMouseUp = useCallback(() => {
+    if (draggedImageId && editMode === 'move-image') {
+      finalizeMove(draggedImageId, activeSection);
+    }
+    
+    // Immediate cleanup of all drag states
+    setIsDraggingSplitter(null);
+    setIsDraggingHeaderColSplitter(null);
+    setIsDraggingHeaderHeightSplitter(false);
+    setIsDraggingCrop(false);
+    setCropDragType(null);
+    setDraggedImageId(null);
+    setDragOverImageId(null);
+    setDropPosition(null);
+
+    // Critical: Remove selection or focus that might "stick" after drag/long-press
+    if (typeof window !== 'undefined') {
+      window.getSelection()?.removeAllRanges();
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    }
+  }, [draggedImageId, editMode, activeSection, dragOverImageId, dropPosition]);
+
+  const handleGlobalMove = useCallback((clientX: number, clientY: number) => {
     if (!previewRef.current) return;
     const rect = previewRef.current.getBoundingClientRect();
     
@@ -387,11 +428,9 @@ export default function CollageEditor() {
     if (isDraggingHeaderColSplitter !== null) {
       const mouseX = clientX - rect.left;
       const mouseXPercent = (mouseX / rect.width) * 100;
-      const col1 = headerColumns[isDraggingHeaderColSplitter];
-      const col2 = headerColumns[isDraggingHeaderColSplitter + 1];
       let col1Start = 0;
       for (let i = 0; i < isDraggingHeaderColSplitter; i++) col1Start += headerColumns[i].weight;
-      const totalWeightPair = col1.weight + col2.weight;
+      const totalWeightPair = headerColumns[isDraggingHeaderColSplitter].weight + headerColumns[isDraggingHeaderColSplitter + 1].weight;
       const dragPosInPair = mouseXPercent - col1Start;
       const ratio = Math.max(0.1, Math.min(0.9, dragPosInPair / totalWeightPair));
       const newCols = [...headerColumns];
@@ -417,48 +456,33 @@ export default function CollageEditor() {
         setDropPosition(null);
       }
     }
-  };
+  }, [isDraggingCrop, adjustingImageId, dragStartPos, initialCrop, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, hasHeader, headerHeight, sectionsLayout, sectionSplits, headerColumns, draggedImageId, editMode, dropPosition]);
 
-  const handleGlobalMouseMove = (e: React.MouseEvent) => handleGlobalMove(e.clientX, e.clientY);
-  const handleGlobalTouchMove = (e: React.TouchEvent) => {
-    if (isDraggingSplitter !== null || isDraggingHeaderColSplitter !== null || isDraggingHeaderHeightSplitter || isDraggingCrop || draggedImageId) {
-      if (e.cancelable) e.preventDefault();
-      const touch = e.touches[0];
-      handleGlobalMove(touch.clientX, touch.clientY);
+  // Global event listeners for smooth drag & drop across the window
+  useEffect(() => {
+    const handleMove = (e: MouseEvent | TouchEvent) => {
+      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+      handleGlobalMove(clientX, clientY);
+    };
+
+    const handleUp = () => {
+      handleGlobalMouseUp();
+    };
+
+    if (draggedImageId || isDraggingSplitter !== null || isDraggingHeaderColSplitter !== null || isDraggingHeaderHeightSplitter || isDraggingCrop) {
+      window.addEventListener('mousemove', handleMove);
+      window.addEventListener('mouseup', handleUp);
+      window.addEventListener('touchmove', handleMove, { passive: false });
+      window.addEventListener('touchend', handleUp);
+      return () => {
+        window.removeEventListener('mousemove', handleMove);
+        window.removeEventListener('mouseup', handleUp);
+        window.removeEventListener('touchmove', handleMove);
+        window.removeEventListener('touchend', handleUp);
+      };
     }
-  };
-
-  const handleGlobalMouseUp = () => {
-    if (draggedImageId && editMode === 'move-image') {
-      const targetSection = activeSection; 
-      finalizeMove(draggedImageId, targetSection);
-    }
-    setIsDraggingSplitter(null);
-    setIsDraggingHeaderColSplitter(null);
-    setIsDraggingHeaderHeightSplitter(false);
-    setIsDraggingCrop(false);
-    setCropDragType(null);
-    setDraggedImageId(null);
-    setDragOverImageId(null);
-    setDropPosition(null);
-  };
-
-  const finalizeMove = (id: string, targetSectionId: number) => {
-    setImages(prev => {
-      const draggedImg = prev.find(img => img.id === id);
-      if (!draggedImg) return prev;
-      let newImages = prev.filter(img => img.id !== id);
-      if (dragOverImageId) {
-        const targetIdx = newImages.findIndex(img => img.id === dragOverImageId);
-        const insertionIdx = dropPosition === 'left' ? targetIdx : targetIdx + 1;
-        const updatedImg = { ...draggedImg, sectionId: targetSectionId };
-        newImages.splice(insertionIdx, 0, updatedImg);
-        return newImages.map((img, i) => ({ ...img, order: i }));
-      } else {
-        return [...newImages, { ...draggedImg, sectionId: targetSectionId, order: Date.now() }];
-      }
-    });
-  };
+  }, [draggedImageId, isDraggingSplitter, isDraggingHeaderColSplitter, isDraggingHeaderHeightSplitter, isDraggingCrop, handleGlobalMove, handleGlobalMouseUp]);
 
   const moveSection = (index: number, direction: 'up' | 'down') => {
     const targetIdx = direction === 'up' ? index - 1 : index + 1;
@@ -498,6 +522,7 @@ export default function CollageEditor() {
     e.preventDefault();
     const id = e.dataTransfer.getData('text/plain');
     finalizeMove(id, targetSectionId);
+    handleGlobalMouseUp();
   };
 
   const handleExport = async () => {
@@ -781,11 +806,11 @@ export default function CollageEditor() {
           <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-white/20 active:scale-95" onClick={() => setIsMenuOpen(true)}>
             <Settings2 className="h-6 w-6" />
           </Button>
-          <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] backdrop-blur-md">
+          <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] backdrop-blur-md shadow-2xl border-l border-border">
             <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex items-center justify-between">
                <SheetTitle className="text-sm font-black uppercase tracking-widest text-primary">Ajustes Técnicos</SheetTitle>
                <SheetDescription className="sr-only">Personalización de rejilla y diseño</SheetDescription>
-               <Button variant="ghost" size="icon" className="rounded-full shadow-md bg-white" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
+               <Button variant="ghost" size="icon" className="rounded-full shadow-md bg-background" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
             </SheetHeader>
             <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
             <div className="p-6 border-t bg-muted/50">
@@ -807,10 +832,6 @@ export default function CollageEditor() {
   return (
     <div 
       className="flex flex-col h-screen bg-background font-body overflow-hidden transition-colors duration-300" 
-      onMouseMove={handleGlobalMouseMove} 
-      onMouseUp={handleGlobalMouseUp}
-      onTouchMove={handleGlobalTouchMove}
-      onTouchEnd={handleGlobalMouseUp}
     >
       <header className="h-16 shrink-0 border-b border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-6 z-50">
         <div className="flex items-center gap-4">
@@ -900,6 +921,7 @@ export default function CollageEditor() {
                             draggable={editMode === 'move-image'}
                             onDragStart={(e) => handleImageDragStart(e, img.id)}
                             onDragOver={(e) => handleImageDragOver(e, img.id)}
+                            onDragEnd={handleGlobalMouseUp}
                             onContextMenu={(e) => e.preventDefault()}
                             onTouchStart={(e) => {
                               if (editMode === 'move-image') {
@@ -1048,8 +1070,6 @@ export default function CollageEditor() {
                         maxHeight: '40vh',
                         maxWidth: '100%'
                       }}
-                      onMouseMove={handleGlobalMouseMove}
-                      onTouchMove={handleGlobalTouchMove}
                       onContextMenu={(e) => e.preventDefault()}
                     >
                       <img 
@@ -1174,7 +1194,7 @@ export default function CollageEditor() {
             </div>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-col sm:flex-row gap-2 md:gap-4 pt-6 md:pt-10">
-            <AlertDialogCancel className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 border-2 shadow-md bg-white hover:bg-slate-50 transition-all">Continuar Diseñando</AlertDialogCancel>
+            <AlertDialogCancel className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 border-2 shadow-md bg-background hover:bg-slate-50 transition-all">Continuar Diseñando</AlertDialogCancel>
             <AlertDialogAction 
               className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 bg-destructive hover:bg-destructive/90 text-white shadow-2xl transition-all active:scale-95"
               onClick={() => router.push('/')}
