@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
@@ -275,7 +276,7 @@ function CropEditorContent({
     e.preventDefault();
     e.stopPropagation();
     const x = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const y = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    y = 'touches' in e ? e.touches[0].clientY : e.clientY;
     setIsDragging(true);
     setDragType(type);
     setStartPos({ x, y });
@@ -284,7 +285,7 @@ function CropEditorContent({
 
   return (
     <>
-      <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md">
+      <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-10">
         <div className="flex items-center gap-2">
           <Maximize className="h-4 w-4"/> 
           <DialogTitle className="text-xs font-black uppercase tracking-tighter">Ajuste de Imagen</DialogTitle>
@@ -296,11 +297,10 @@ function CropEditorContent({
       </div>
       
       <div className="flex-1 p-3 flex flex-col gap-3 items-center justify-center min-h-0 overflow-hidden">
-        <div className="w-full flex-1 flex items-center justify-center bg-slate-50 rounded-xl overflow-hidden border-2 border-dashed border-muted relative">
+        <div className="w-full flex-1 flex items-center justify-center bg-slate-50 rounded-xl overflow-hidden border-2 border-dashed border-muted relative max-h-[40vh]">
           <div 
             ref={containerRef}
-            className="relative bg-slate-100 shadow-lg cursor-crosshair touch-none overflow-hidden aspect-square flex items-center justify-center" 
-            style={{ maxHeight: '40vh', maxWidth: '100%' }}
+            className="relative bg-slate-100 shadow-lg cursor-crosshair touch-none overflow-hidden aspect-square flex items-center justify-center h-full w-auto" 
             onContextMenu={(e) => e.preventDefault()}
           >
             <img 
@@ -338,7 +338,7 @@ function CropEditorContent({
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
                 <img 
                   src={img.url} 
-                  className="absolute max-w-none pointer-events-none" 
+                  className="absolute max-w-none pointer-events-none h-full w-auto object-contain" 
                   style={{ 
                     width: `${(100 / localCrop.width) * 100}%`, 
                     height: `${(100 / localCrop.height) * 100}%`, 
@@ -418,16 +418,30 @@ export default function CollageEditor() {
     if (savedLang === 'en' || savedLang === 'es') setLang(savedLang);
   }, []);
 
+  // Unified Navigation Guard for Back Button & accidendal exit
   useEffect(() => {
-    if (isMenuOpen) {
-      window.history.pushState({ menuOpen: true }, '');
+    const hasWork = images.length > 0 || (hasHeader && headerColumns.some(c => c.content));
+    
+    // Create a history entry to catch the back event if there is work
+    if (hasWork && window.history.state?.protected !== true) {
+      window.history.pushState({ protected: true }, '');
     }
-    const handlePopState = () => {
-      if (isMenuOpen) setIsMenuOpen(false);
+
+    const handlePopState = (event: PopStateEvent) => {
+      if (isMenuOpen) {
+        setIsMenuOpen(false);
+        // Menu closed, but we want to stay on the page, so push the protected state back
+        window.history.pushState({ protected: true }, '');
+      } else if (hasWork) {
+        // Show exit confirmation and push state back to prevent actual navigation
+        setShowExitConfirm(true);
+        window.history.pushState({ protected: true }, '');
+      }
     };
+
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [isMenuOpen]);
+  }, [isMenuOpen, images, hasHeader, headerColumns]);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
