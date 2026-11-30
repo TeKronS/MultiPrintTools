@@ -352,7 +352,7 @@ export default function CollageEditor() {
         }
         if (cropDragType.includes('s')) next.height = Math.max(2, Math.min(initialCrop.height + dy, 100 - initialCrop.y));
         if (cropDragType.includes('w')) {
-          const newX = Math.max(0, Math.min(startCrop.x + dx, initialCrop.x + initialCrop.width - 2));
+          const newX = Math.max(0, Math.min(initialCrop.x + dx, initialCrop.x + initialCrop.width - 2));
           next.width = initialCrop.width - (newX - initialCrop.x); next.x = newX;
         }
         if (cropDragType.includes('e')) next.width = Math.max(2, Math.min(initialCrop.width + dx, 100 - initialCrop.x));
@@ -781,7 +781,7 @@ export default function CollageEditor() {
           <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-white/20 active:scale-95" onClick={() => setIsMenuOpen(true)}>
             <Settings2 className="h-6 w-6" />
           </Button>
-          <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 overflow-hidden flex flex-col z-[200]">
+          <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] backdrop-blur-md">
             <SheetHeader className="sr-only"><SheetTitle>Ajustes</SheetTitle></SheetHeader>
             <div className="p-4 bg-primary/5 border-b shrink-0 flex items-center justify-between">
                <h2 className="text-sm font-black uppercase tracking-widest text-primary">Ajustes Técnicos</h2>
@@ -1024,7 +1024,7 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-4xl w-[95vw] max-h-[95vh] rounded-[2rem] md:rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col">
+        <DialogContent className="max-w-4xl w-[95vw] max-h-[95vh] rounded-[2rem] md:rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
           <DialogHeader className="p-4 md:p-6 bg-primary text-white shrink-0 shadow-xl relative z-10">
              <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-tighter flex items-center gap-3"><Maximize className="h-5 w-5 md:h-6 md:w-6"/> Selección de Área</DialogTitle>
              <DialogDescription className="text-primary-foreground/90 font-medium text-xs md:text-sm">Define el encuadre exacto. El diseño distribuirá el espacio automáticamente.</DialogDescription>
@@ -1109,7 +1109,7 @@ export default function CollageEditor() {
       </Dialog>
 
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
-        <DialogContent className="max-w-md w-[95vw] max-h-[95vh] rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-6 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300 flex flex-col">
+        <DialogContent className="max-w-md w-[95vw] max-h-[95vh] rounded-[1.5rem] md:rounded-[2rem] p-4 md:p-6 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300 flex flex-col bg-background">
           <DialogHeader className="space-y-1 shrink-0">
              <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1 shadow-inner border border-primary/20"><LayoutGrid className="h-5 w-5 text-primary" /></div>
              <DialogTitle className="text-lg md:text-xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
@@ -1142,7 +1142,7 @@ export default function CollageEditor() {
       </Dialog>
 
       <AlertDialog open={showExitConfirm} onOpenChange={setShowExitConfirm}>
-        <AlertDialogContent className="rounded-[2.5rem] md:rounded-[3rem] border-none shadow-2xl p-6 md:p-10 animate-in fade-in duration-300 w-[95vw] max-w-md">
+        <AlertDialogContent className="rounded-[2.5rem] md:rounded-[3rem] border-none shadow-2xl p-6 md:p-10 animate-in fade-in duration-300 w-[95vw] max-w-md bg-background">
           <AlertDialogHeader className="space-y-4 md:space-y-6">
             <div className="w-16 h-16 md:w-24 md:h-24 bg-destructive/10 rounded-full flex items-center justify-center mx-auto shadow-inner border-2 border-destructive/20">
               <AlertTriangle className="h-8 w-8 md:h-12 md:w-12 text-destructive" />
