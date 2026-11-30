@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
@@ -230,7 +229,6 @@ export default function CollageEditor() {
   const [isDraggingHeaderHeightSplitter, setIsDraggingHeaderHeightSplitter] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
-  // Drag and Drop ordering states
   const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
   const [dragOverImageId, setDragOverImageId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<'left' | 'right' | null>(null);
@@ -354,7 +352,7 @@ export default function CollageEditor() {
         }
         if (cropDragType.includes('s')) next.height = Math.max(2, Math.min(initialCrop.height + dy, 100 - initialCrop.y));
         if (cropDragType.includes('w')) {
-          const newX = Math.max(0, Math.min(initialCrop.x + dx, initialCrop.x + initialCrop.width - 2));
+          const newX = Math.max(0, Math.min(startCrop.x + dx, initialCrop.x + initialCrop.width - 2));
           next.width = initialCrop.width - (newX - initialCrop.x); next.x = newX;
         }
         if (cropDragType.includes('e')) next.width = Math.max(2, Math.min(initialCrop.width + dx, 100 - initialCrop.x));
@@ -386,7 +384,7 @@ export default function CollageEditor() {
       setSectionSplits(newSplits);
       return;
     }
-    if (isDraggingHeaderHeaderColSplitter !== null) {
+    if (isDraggingHeaderColSplitter !== null) {
       const mouseX = clientX - rect.left;
       const mouseXPercent = (mouseX / rect.width) * 100;
       const col1 = headerColumns[isDraggingHeaderColSplitter];
