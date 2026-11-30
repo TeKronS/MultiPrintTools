@@ -56,6 +56,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter
 } from "@/components/ui/dialog";
 import { 
@@ -781,11 +782,11 @@ export default function CollageEditor() {
             <Settings2 className="h-6 w-6" />
           </Button>
           <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] backdrop-blur-md">
-            <SheetHeader className="sr-only"><SheetTitle>Ajustes</SheetTitle></SheetHeader>
-            <div className="p-4 bg-primary/5 border-b shrink-0 flex items-center justify-between">
-               <h2 className="text-sm font-black uppercase tracking-widest text-primary">Ajustes Técnicos</h2>
+            <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex items-center justify-between">
+               <SheetTitle className="text-sm font-black uppercase tracking-widest text-primary">Ajustes Técnicos</SheetTitle>
+               <SheetDescription className="sr-only">Personalización de rejilla y diseño</SheetDescription>
                <Button variant="ghost" size="icon" className="rounded-full shadow-md bg-white" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
-            </div>
+            </SheetHeader>
             <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
             <div className="p-6 border-t bg-muted/50">
               <Button className="w-full h-12 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
@@ -1027,7 +1028,8 @@ export default function CollageEditor() {
           <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md">
              <div className="flex items-center gap-2">
                 <Maximize className="h-4 w-4"/> 
-                <span className="text-xs font-black uppercase tracking-tighter">Ajuste de Imagen</span>
+                <DialogTitle className="text-xs font-black uppercase tracking-tighter">Ajuste de Imagen</DialogTitle>
+                <DialogDescription className="sr-only">Recorta y encuadra la fotografía seleccionada</DialogDescription>
              </div>
              <Button variant="ghost" size="icon" className="h-8 w-8 text-white hover:bg-white/20 rounded-full" onClick={() => setAdjustingImageId(null)}>
                 <X className="h-4 w-4" />
@@ -1054,6 +1056,7 @@ export default function CollageEditor() {
                         src={currentAdjustingImage.url} 
                         className="w-full h-full object-contain opacity-30 pointer-events-none" 
                         draggable={false} 
+                        alt=""
                       />
                       
                       <div 
@@ -1096,6 +1099,7 @@ export default function CollageEditor() {
                               left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, 
                               top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` 
                             }} 
+                            alt=""
                           />
                         </div>
                       </div>
@@ -1127,6 +1131,7 @@ export default function CollageEditor() {
           <DialogHeader className="space-y-1 shrink-0">
              <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1 shadow-inner border border-primary/20"><LayoutGrid className="h-5 w-5 text-primary" /></div>
              <DialogTitle className="text-lg md:text-xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
+             <DialogDescription className="sr-only">Configura el formato base de tu collage antes de comenzar</DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto py-2 space-y-4 pr-1">
              <div className="space-y-2">
@@ -1182,4 +1187,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
