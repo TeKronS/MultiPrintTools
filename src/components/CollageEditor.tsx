@@ -56,8 +56,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
-  DialogFooter
+  DialogDescription
 } from "@/components/ui/dialog";
 import { 
   AlertDialog,
@@ -307,9 +306,9 @@ export default function CollageEditor() {
     e.target.value = '';
   };
 
-  const updateImageCrop = (id: string, updates: Partial<CollageImage['crop']>) => {
+  const updateImageCrop = useCallback((id: string, updates: Partial<CollageImage['crop']>) => {
     setImages(prev => prev.map(img => img.id === id ? { ...img, crop: { ...img.crop, ...updates } } : img));
-  };
+  }, []);
 
   const sectionsLayout = useMemo(() => {
     const layout = [];
@@ -329,6 +328,17 @@ export default function CollageEditor() {
     }
     return layout;
   }, [hasHeader, headerHeight, numSections, sectionSplits]);
+
+  // Pre-calculate all layouts for each section to avoid math in render
+  const sectionLayoutsData = useMemo(() => {
+    const data: Record<number, CellLayout[]> = {};
+    sectionsLayout.forEach(section => {
+      const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
+      const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
+      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative);
+    });
+    return data;
+  }, [images, sectionsLayout, aspectRatio.ratio]);
 
   const finalizeMove = (id: string, targetSectionId: number) => {
     setImages(prev => {
@@ -380,23 +390,26 @@ export default function CollageEditor() {
       const dx = ((clientX - dragStartPos.x) / container.width) * 100;
       const dy = ((clientY - dragStartPos.y) / container.height) * 100;
       
-      let next = { ...initialCrop };
-      if (cropDragType === 'move') {
-        next.x = Math.min(Math.max(0, initialCrop.x + dx), 100 - initialCrop.width);
-        next.y = Math.min(Math.max(0, initialCrop.y + dy), 100 - initialCrop.height);
-      } else if (cropDragType) {
-        if (cropDragType.includes('n')) {
-          const newY = Math.max(0, Math.min(initialCrop.y + dy, initialCrop.y + initialCrop.height - 2));
-          next.height = initialCrop.height - (newY - initialCrop.y); next.y = newY;
+      // Use requestAnimationFrame for smoother crop updates
+      requestAnimationFrame(() => {
+        let next = { ...initialCrop };
+        if (cropDragType === 'move') {
+          next.x = Math.min(Math.max(0, initialCrop.x + dx), 100 - initialCrop.width);
+          next.y = Math.min(Math.max(0, initialCrop.y + dy), 100 - initialCrop.height);
+        } else if (cropDragType) {
+          if (cropDragType.includes('n')) {
+            const newY = Math.max(0, Math.min(initialCrop.y + dy, initialCrop.y + initialCrop.height - 2));
+            next.height = initialCrop.height - (newY - initialCrop.y); next.y = newY;
+          }
+          if (cropDragType.includes('s')) next.height = Math.max(2, Math.min(initialCrop.height + dy, 100 - initialCrop.y));
+          if (cropDragType.includes('w')) {
+            const newX = Math.max(0, Math.min(initialCrop.x + dx, initialCrop.x + initialCrop.width - 2));
+            next.width = initialCrop.width - (newX - initialCrop.x); next.x = newX;
+          }
+          if (cropDragType.includes('e')) next.width = Math.max(2, Math.min(initialCrop.width + dx, 100 - initialCrop.x));
         }
-        if (cropDragType.includes('s')) next.height = Math.max(2, Math.min(initialCrop.height + dy, 100 - initialCrop.y));
-        if (cropDragType.includes('w')) {
-          const newX = Math.max(0, Math.min(initialCrop.x + dx, initialCrop.x + initialCrop.width - 2));
-          next.width = initialCrop.width - (newX - initialCrop.x); next.x = newX;
-        }
-        if (cropDragType.includes('e')) next.width = Math.max(2, Math.min(initialCrop.width + dx, 100 - initialCrop.x));
-      }
-      updateImageCrop(adjustingImageId, next);
+        updateImageCrop(adjustingImageId, next);
+      });
       return;
     }
 
@@ -458,7 +471,7 @@ export default function CollageEditor() {
         setDropPosition(null);
       }
     }
-  }, [isDraggingCrop, adjustingImageId, dragStartPos, initialCrop, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, hasHeader, headerHeight, sectionsLayout, sectionSplits, headerColumns, draggedImageId, editMode, dropPosition]);
+  }, [isDraggingCrop, adjustingImageId, dragStartPos, initialCrop, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, hasHeader, headerHeight, sectionsLayout, sectionSplits, headerColumns, draggedImageId, editMode, dropPosition, updateImageCrop]);
 
   useEffect(() => {
     const handleMove = (e: MouseEvent | TouchEvent) => {
@@ -922,8 +935,7 @@ export default function CollageEditor() {
             {sectionsLayout.map((section, idx) => {
               const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
               const isActive = activeSection === section.id;
-              const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-              const justifiedLayout = getSmartLayout(sectionImages, 100, sectionHeightRelative);
+              const justifiedLayout = sectionLayoutsData[section.id] || [];
               
               return (
                 <div 
@@ -946,6 +958,7 @@ export default function CollageEditor() {
                     <div className="w-full h-full relative">
                       {sectionImages.map((img, i) => {
                         const layout = justifiedLayout[i];
+                        if (!layout) return null;
                         const pad = spacing * PX_PER_CM_PREVIEW;
                         const isBeingDragged = draggedImageId === img.id;
                         const isDragOver = dragOverImageId === img.id;
@@ -972,10 +985,10 @@ export default function CollageEditor() {
                               }
                             }}
                             className={cn(
-                              "absolute overflow-hidden group/img select-none", 
-                              editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20 transition-all",
-                              editMode === 'move-image' && "cursor-move hover:z-30 transition-none",
-                              isBeingDragged && "opacity-40 scale-95 grayscale blur-[1px] shadow-2xl z-50",
+                              "absolute overflow-hidden group/img select-none transition-all duration-300", 
+                              editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20",
+                              editMode === 'move-image' && "cursor-move hover:z-30 touch-none", // Improved mobile responsiveness
+                              isBeingDragged && "opacity-40 scale-95 grayscale blur-[1px] shadow-2xl z-50 duration-75",
                               isDragOver && "z-40"
                             )} 
                             style={{ 
@@ -985,7 +998,8 @@ export default function CollageEditor() {
                               height: `${layout.h}%`, 
                               padding: `${pad}px`,
                               touchAction: editMode === 'move-image' ? 'none' : 'auto',
-                              WebkitTouchCallout: 'none'
+                              WebkitTouchCallout: 'none',
+                              userSelect: 'none'
                             }} 
                             onClick={(e) => { 
                               if (editMode === 'adjust') {
