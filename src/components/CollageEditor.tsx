@@ -1093,8 +1093,8 @@ export default function CollageEditor() {
       </header>
 
       <main className="flex-1 flex overflow-hidden relative pb-20">
-        <div className="flex-1 overflow-y-auto bg-muted/30 flex flex-col items-center justify-start relative">
-          <div className="w-full py-20 md:py-32 flex flex-col items-center justify-center min-h-full">
+        <div className="flex-1 overflow-y-auto bg-muted/30">
+          <div className="min-h-full flex flex-col items-center justify-center py-20 md:py-40 relative">
             <div 
               ref={previewRef}
               className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0"
@@ -1164,8 +1164,7 @@ export default function CollageEditor() {
                         )} 
                         style={{ 
                           top: `${section.top}%`, 
-                          height: `${section.height}%`,
-                          padding: `${pad / 2}px` // Add section-level base padding to uniformize gaps
+                          height: `${section.height}%`
                         }}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => handleImageDrop(e, section.id)}
@@ -1351,7 +1350,11 @@ export default function CollageEditor() {
                 </div>
              </div>
           </div>
-          <DialogFooter className="shrink-0 pt-2"><Button className="w-full h-12 md:h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg shadow-primary/20 text-xs md:text-sm uppercase tracking-widest gap-2 active:scale-95" onClick={startProject}>Comenzar Diseño <Check className="h-4 w-4 md:h-5 md:w-5" /></Button></DialogFooter>
+          <DialogFooter className="shrink-0 pt-2">
+            <Button className="w-full h-12 md:h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg shadow-primary/20 text-xs md:text-sm uppercase tracking-widest gap-2 active:scale-95" onClick={startProject}>
+              Comenzar Diseño <Check className="h-4 w-4 md:h-5 md:w-5" />
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -1382,4 +1385,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
