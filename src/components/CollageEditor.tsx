@@ -132,7 +132,6 @@ const GRADIENTS = [
   { name: 'Luxury', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
 ];
 
-const PX_PER_UNIT = 150; 
 const BASE_EXPORT_WIDTH = 2400;
 
 type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
@@ -276,7 +275,7 @@ function CropEditorContent({
     e.preventDefault();
     e.stopPropagation();
     const x = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    y = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    const y = 'touches' in e ? e.touches[0].clientY : e.clientY;
     setIsDragging(true);
     setDragType(type);
     setStartPos({ x, y });
@@ -390,8 +389,11 @@ export default function CollageEditor() {
   const [sectionSplits, setSectionSplits] = useState<number[]>(new Array(10).fill(50)); 
   const [images, setImages] = useState<CollageImage[]>([]);
   const [activeSection, setActiveSection] = useState(1);
-  const [spacing, setSpacing] = useState(0.1); 
-  const [outerPadding, setOuterPadding] = useState(0.1); 
+  
+  // Units changed to pixels (px) as per user request
+  const [spacing, setSpacing] = useState(8); 
+  const [outerPadding, setOuterPadding] = useState(8); 
+  
   const [borderRadius, setBorderRadius] = useState(0); 
   const [bgColor, setBgColor] = useState('#ffffff');
   const [activeGradient, setActiveGradient] = useState('none');
@@ -418,22 +420,18 @@ export default function CollageEditor() {
     if (savedLang === 'en' || savedLang === 'es') setLang(savedLang);
   }, []);
 
-  // Unified Navigation Guard for Back Button & accidendal exit
   useEffect(() => {
     const hasWork = images.length > 0 || (hasHeader && headerColumns.some(c => c.content));
     
-    // Create a history entry to catch the back event if there is work
     if (hasWork && window.history.state?.protected !== true) {
       window.history.pushState({ protected: true }, '');
     }
 
-    const handlePopState = (event: PopStateEvent) => {
+    const handlePopState = () => {
       if (isMenuOpen) {
         setIsMenuOpen(false);
-        // Menu closed, but we want to stay on the page, so push the protected state back
         window.history.pushState({ protected: true }, '');
       } else if (hasWork) {
-        // Show exit confirmation and push state back to prevent actual navigation
         setShowExitConfirm(true);
         window.history.pushState({ protected: true }, '');
       }
@@ -699,14 +697,19 @@ export default function CollageEditor() {
     try {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx || !previewRef.current) return;
+      
       const baseW = BASE_EXPORT_WIDTH; 
       const baseH = baseW / aspectRatio.ratio;
       canvas.width = baseW;
       canvas.height = baseH;
-      const scale = baseW / 450; 
-      const pad = (spacing * PX_PER_UNIT) * scale;
-      const outerPad = (outerPadding * PX_PER_UNIT) * scale;
+      
+      // Scaling factor from preview to export
+      const previewW = previewRef.current.offsetWidth;
+      const exportScale = baseW / previewW;
+      
+      const pad = spacing * exportScale;
+      const outerPad = outerPadding * exportScale;
       
       if (bgImageUrl) {
         const bgImg = new window.Image();
@@ -746,12 +749,12 @@ export default function CollageEditor() {
         for (const col of headerColumns) {
           const colW = (col.weight / 100) * canvas.width;
           const centerX = currentX + (colW / 2);
-          const leftX = currentX + (20 * scale);
-          const rightX = currentX + colW - (20 * scale);
+          const leftX = currentX + (20 * exportScale);
+          const rightX = currentX + colW - (20 * exportScale);
           const drawX = col.align === 'left' ? leftX : col.align === 'right' ? rightX : centerX;
           if (col.type === 'text' && col.content) {
             ctx.fillStyle = (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'white' : 'black';
-            ctx.font = `bold ${32 * scale}px sans-serif`;
+            ctx.font = `bold ${32 * exportScale}px sans-serif`;
             ctx.textAlign = col.align;
             ctx.textBaseline = 'middle';
             ctx.fillText(col.content.toUpperCase(), drawX, hHeight / 2);
@@ -799,7 +802,7 @@ export default function CollageEditor() {
           
           ctx.save();
           if (borderRadius > 0) {
-            const r = borderRadius * scale;
+            const r = borderRadius * exportScale;
             ctx.beginPath(); ctx.moveTo(cellX + r, cellY); ctx.lineTo(cellX + cellW - r, cellY); ctx.quadraticCurveTo(cellX + cellW, cellY, cellX + cellW, cellY + r); ctx.lineTo(cellX + cellW, cellY + cellH - r); ctx.quadraticCurveTo(cellX + cellW, cellY + cellH, cellX + cellW - r, cellY + cellH); ctx.lineTo(cellX + r, cellY + cellH); ctx.quadraticCurveTo(cellX, cellY + cellH, cellX, cellY + cellH - r); ctx.lineTo(cellX, cellY + r); ctx.quadraticCurveTo(cellX, cellY, cellX + r, cellY); ctx.closePath(); ctx.clip();
           } else {
             ctx.beginPath(); ctx.rect(cellX, cellY, cellW, cellH); ctx.clip();
@@ -973,12 +976,12 @@ export default function CollageEditor() {
 
         <div className="space-y-4 pt-2">
           <div className="space-y-2">
-            <div className="flex justify-between items-center"><div className="flex items-center gap-1.5"><Layers className="h-3 w-3 text-muted-foreground" /><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.spacing}</Label></div><span className="text-[10px] font-bold">{spacing}</span></div>
-            <Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={1} step={0.01} />
+            <div className="flex justify-between items-center"><div className="flex items-center gap-1.5"><Layers className="h-3 w-3 text-muted-foreground" /><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.spacing}</Label></div><span className="text-[10px] font-bold">{spacing}px</span></div>
+            <Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={50} step={1} />
           </div>
           <div className="space-y-2">
-            <div className="flex justify-between items-center"><div className="flex items-center gap-1.5"><Frame className="h-3 w-3 text-muted-foreground" /><Label className="text-[9px] font-black uppercase text-muted-foreground">Bordes del Collage</Label></div><span className="text-[10px] font-bold">{outerPadding}</span></div>
-            <Slider value={[outerPadding]} onValueChange={v => setOuterPadding(v[0])} min={0} max={1} step={0.01} />
+            <div className="flex justify-between items-center"><div className="flex items-center gap-1.5"><Frame className="h-3 w-3 text-muted-foreground" /><Label className="text-[9px] font-black uppercase text-muted-foreground">Bordes del Collage</Label></div><span className="text-[10px] font-bold">{outerPadding}px</span></div>
+            <Slider value={[outerPadding]} onValueChange={v => setOuterPadding(v[0])} min={0} max={50} step={1} />
           </div>
         </div>
       </div>
@@ -1133,28 +1136,28 @@ export default function CollageEditor() {
 
               <div 
                 className="absolute inset-0 z-10"
-                style={{ padding: `${outerPadding * PX_PER_UNIT}px` }}
+                style={{ padding: `${outerPadding}px` }}
               >
                 <div className="relative w-full h-full">
                   {hasHeader && !showConfig && (
-                    <div className="absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header" style={{ height: `${headerHeight}%` }}>
+                    <div className={cn("absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header", editMode === 'move-section' && "bg-primary/5 ring-1 ring-primary/20")} style={{ height: `${headerHeight}%` }}>
                       {headerColumns.map((col, idx) => (
-                        <div key={col.id} className={cn("h-full flex items-center px-4 relative group/col", isDraggingHeaderColSplitter === idx && "bg-primary/5", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
+                        <div key={col.id} className={cn("h-full flex items-center px-4 relative group/col", isDraggingHeaderColSplitter === idx && "bg-primary/10", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
                           {col.type === 'text' ? (
                             <span className={cn("text-[11px] font-black uppercase tracking-widest leading-none", (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'text-white' : 'text-foreground')}>{col.content}</span>
                           ) : (
                             col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" draggable={false} onContextMenu={(e) => e.preventDefault()} /> : <div className="w-full h-full flex items-center justify-center opacity-20 border-2 border-dashed border-primary/40 rounded-xl shadow-inner"><ImageIcon className="h-5 w-5" /></div>
                           )}
-                          {idx < headerColumns.length - 1 && !showConfig && (
-                            <div className="absolute top-0 right-0 w-6 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit touch-none select-none" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}>
-                              <div className={cn("w-1 h-1/2 bg-primary/20 group-hover/colsplit:bg-primary transition-colors rounded-full shadow-lg", isDraggingHeaderColSplitter === idx && "bg-primary h-full")} />
+                          {idx < headerColumns.length - 1 && editMode === 'move-section' && (
+                            <div className="absolute top-0 right-0 w-8 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit touch-none select-none" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}>
+                              <div className={cn("w-1.5 h-1/2 bg-primary/30 group-hover/colsplit:bg-primary transition-colors rounded-full shadow-lg", isDraggingHeaderColSplitter === idx && "bg-primary h-full")} />
                             </div>
                           )}
                         </div>
                       ))}
-                      {!showConfig && (
-                        <div className="absolute bottom-0 left-0 w-full h-4 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit touch-none select-none" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}>
-                          <div className={cn("w-10 h-1 bg-primary/30 group-hover/hsplit:bg-primary transition-colors rounded-full shadow-lg", isDraggingHeaderHeightSplitter && "bg-primary w-full")} />
+                      {editMode === 'move-section' && (
+                        <div className="absolute bottom-0 left-0 w-full h-6 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit touch-none select-none" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}>
+                          <div className={cn("w-16 h-1.5 bg-primary/40 group-hover/hsplit:bg-primary transition-colors rounded-full shadow-lg", isDraggingHeaderHeightSplitter && "bg-primary w-full")} />
                         </div>
                       )}
                     </div>
@@ -1164,14 +1167,17 @@ export default function CollageEditor() {
                     const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const isActive = activeSection === section.id;
                     const justifiedLayout = sectionLayoutsData[section.id] || [];
-                    const pad = spacing * PX_PER_UNIT;
+                    const pad = spacing;
+                    
+                    // Intelligent scaling for reorder arrows based on section height
+                    const controlsScale = Math.min(1, section.height / 10);
                     
                     return (
                       <div 
                         key={section.id} 
                         className={cn(
                           "absolute left-0 w-full transition-colors cursor-pointer group", 
-                          !showConfig && "border-b border-dashed border-primary/20",
+                          editMode === 'move-section' && "bg-primary/[0.02] border-b border-primary/20",
                           "hover:bg-primary/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(22,101,52,0.1)]",
                           draggedImageId && "bg-primary/[0.02]",
                           isDraggingSplitter === idx && "bg-primary/[0.06]"
@@ -1187,7 +1193,7 @@ export default function CollageEditor() {
                         {sectionImages.length === 0 ? (
                           <div className="w-full h-full flex flex-col items-center justify-center gap-2 animate-pulse"><PlusCircle className="h-8 w-8 text-muted-foreground/40 group-hover:scale-125 transition-transform" /><span className="text-[8px] font-black uppercase text-muted-foreground/40 tracking-widest">{t.selectToEdit}</span></div>
                         ) : (
-                          <div className="w-full h-full relative">
+                          <div className="w-full h-full relative" style={{ padding: `${pad / 2}px` }}>
                             {sectionImages.map((img, i) => {
                               const layout = justifiedLayout[i];
                               if (!layout) return null;
@@ -1271,17 +1277,22 @@ export default function CollageEditor() {
                         )}
 
                         {editMode === 'move-section' && !showConfig && (
-                          <div className="absolute left-3 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/95 p-1.5 rounded-[1.25rem] border-2 shadow-2xl">
+                          <div 
+                            className="absolute left-3 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/95 p-1.5 rounded-[1.25rem] border-2 shadow-2xl origin-left"
+                            style={{ transform: `translateY(-50%) scale(${controlsScale})` }}
+                          >
                             <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-xl" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'up'); }}><ArrowUp className="h-5 w-5" /></Button>
                             <div className="h-5 flex items-center justify-center"><GripVertical className="h-4 w-4 text-muted-foreground opacity-50" /></div>
                             <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-xl" disabled={idx === numSections - 1} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'down'); }}><ArrowDown className="h-5 w-5" /></Button>
                           </div>
                         )}
 
-                        {idx < sectionsLayout.length - 1 && !showConfig && editMode === 'none' && (
-                          <div className="absolute bottom-0 left-0 w-full h-10 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter pointer-events-auto touch-none select-none" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}>
-                            <div className={cn("w-[50px] h-2 bg-primary/20 rounded-full group-hover/splitter:bg-primary transition-all duration-300 flex items-center justify-center shadow-2xl border-2 border-white", isDraggingSplitter === idx && "bg-primary w-full h-1")}>
-                               <div className="w-1 h-1 bg-white rounded-full mx-1" /><div className="w-1 h-1 bg-white rounded-full mx-1" /><div className="w-1 h-1 bg-white rounded-full mx-1" />
+                        {idx < sectionsLayout.length - 1 && editMode === 'move-section' && (
+                          <div className="absolute bottom-0 left-0 w-full h-12 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter pointer-events-auto touch-none select-none" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}>
+                            <div className={cn("w-[70px] h-3 bg-primary/40 rounded-full group-hover/splitter:bg-primary transition-all duration-300 flex items-center justify-center shadow-2xl border-2 border-white", isDraggingSplitter === idx && "bg-primary w-full h-1")}>
+                               <div className="w-1.5 h-1.5 bg-white rounded-full mx-1.5 shadow-sm" />
+                               <div className="w-1.5 h-1.5 bg-white rounded-full mx-1.5 shadow-sm" />
+                               <div className="w-1.5 h-1.5 bg-white rounded-full mx-1.5 shadow-sm" />
                             </div>
                           </div>
                         )}
