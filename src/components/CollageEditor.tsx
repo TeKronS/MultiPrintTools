@@ -825,10 +825,17 @@ export default function CollageEditor() {
             <Settings2 className="h-6 w-6" />
           </Button>
           <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] backdrop-blur-md shadow-2xl border-l border-border">
-            <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex items-center justify-between">
-               <SheetTitle className="text-sm font-black uppercase tracking-widest text-primary">Ajustes Técnicos</SheetTitle>
+            <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex flex-col gap-3">
+               <SheetTitle className="sr-only">Ajustes de Collage</SheetTitle>
                <SheetDescription className="sr-only">Personalización de rejilla y diseño</SheetDescription>
-               <Button variant="ghost" size="icon" className="rounded-full shadow-md bg-background" onClick={() => setIsMenuOpen(false)}><X className="h-5 w-5" /></Button>
+               <Button 
+                className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2"
+                onClick={handleExport}
+                disabled={(images.length === 0 && !hasHeader) || isExporting}
+              >
+                {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {isExporting ? "..." : lang === 'es' ? 'Generar Collage' : 'Generate Collage'}
+              </Button>
             </SheetHeader>
             <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
             <div className="p-6 border-t bg-muted/50 flex justify-end">
@@ -852,7 +859,7 @@ export default function CollageEditor() {
 
   return (
     <div className="flex flex-col h-screen bg-background font-body overflow-hidden transition-colors duration-300">
-      <header className="h-16 shrink-0 border-b border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-6 z-50">
+      <header className="h-16 shrink-0 border-b border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-6 z-50 shadow-sm">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="sm" className="gap-2 font-bold text-muted-foreground px-2 hover:bg-muted rounded-xl" onClick={handleHomeClick}>
             <ChevronLeft className="h-4 w-4" /> 
