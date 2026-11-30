@@ -412,8 +412,6 @@ export default function CollageEditor() {
   const [dragOverImageId, setDragOverImageId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<'left' | 'right' | null>(null);
 
-  const [dragStartPos, setDragStartPos] = useState({ x: 0, y: 0 });
-
   useEffect(() => {
     setMounted(true);
     const savedLang = localStorage.getItem('pref-lang') as Language;
@@ -1095,8 +1093,8 @@ export default function CollageEditor() {
       </header>
 
       <main className="flex-1 flex overflow-hidden relative pb-20">
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-muted/30 flex flex-col items-center justify-start relative">
-          <div className="w-full py-12 md:py-24 flex flex-col items-center justify-start min-h-full">
+        <div className="flex-1 overflow-y-auto bg-muted/30 flex flex-col items-center justify-start relative">
+          <div className="w-full py-20 md:py-32 flex flex-col items-center justify-center min-h-full">
             <div 
               ref={previewRef}
               className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0"
@@ -1152,6 +1150,7 @@ export default function CollageEditor() {
                     const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const isActive = activeSection === section.id;
                     const justifiedLayout = sectionLayoutsData[section.id] || [];
+                    const pad = spacing * PX_PER_UNIT;
                     
                     return (
                       <div 
@@ -1163,7 +1162,11 @@ export default function CollageEditor() {
                           draggedImageId && "bg-primary/[0.02]",
                           isDraggingSplitter === idx && "bg-primary/[0.06]"
                         )} 
-                        style={{ top: `${section.top}%`, height: `${section.height}%` }}
+                        style={{ 
+                          top: `${section.top}%`, 
+                          height: `${section.height}%`,
+                          padding: `${pad / 2}px` // Add section-level base padding to uniformize gaps
+                        }}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => handleImageDrop(e, section.id)}
                         onClick={() => setActiveSection(section.id)}
@@ -1175,7 +1178,6 @@ export default function CollageEditor() {
                             {sectionImages.map((img, i) => {
                               const layout = justifiedLayout[i];
                               if (!layout) return null;
-                              const pad = spacing * PX_PER_UNIT;
                               const isBeingDragged = draggedImageId === img.id;
                               const isDragOver = dragOverImageId === img.id;
                               
@@ -1188,18 +1190,6 @@ export default function CollageEditor() {
                                   onDragOver={(e) => handleImageDragOver(e, img.id)}
                                   onDragEnd={handleGlobalMouseUp}
                                   onContextMenu={(e) => e.preventDefault()}
-                                  onTouchStart={(e) => {
-                                    if (editMode === 'move-image') {
-                                      setDraggedImageId(img.id);
-                                      setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY });
-                                    }
-                                  }}
-                                  onMouseDown={(e) => {
-                                    if (editMode === 'move-image') {
-                                      setDraggedImageId(img.id);
-                                      setDragStartPos({ x: e.clientX, y: e.clientY });
-                                    }
-                                  }}
                                   className={cn(
                                     "absolute overflow-hidden group/img select-none transition-all duration-300", 
                                     editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20",
@@ -1213,9 +1203,7 @@ export default function CollageEditor() {
                                     width: `${layout.w}%`, 
                                     height: `${layout.h}%`, 
                                     padding: `${pad / 2}px`,
-                                    touchAction: editMode === 'move-image' ? 'none' : 'auto',
-                                    WebkitTouchCallout: 'none',
-                                    userSelect: 'none'
+                                    touchAction: editMode === 'move-image' ? 'none' : 'auto'
                                   }} 
                                   onClick={(e) => { 
                                     if (editMode === 'adjust') {
@@ -1394,3 +1382,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
