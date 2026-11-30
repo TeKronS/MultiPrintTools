@@ -24,7 +24,6 @@ import {
   Type,
   ImageIcon,
   X,
-  Maximize2,
   LayoutGrid,
   Info,
   AlertTriangle,
@@ -56,8 +55,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription
+  DialogFooter
 } from "@/components/ui/dialog";
 import { 
   AlertDialog,
@@ -1024,86 +1022,85 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-4xl w-[95vw] max-h-[95vh] rounded-[2rem] md:rounded-[3rem] p-0 overflow-hidden border-none shadow-[0_50px_150px_-20px_rgba(0,0,0,0.6)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
-          <DialogHeader className="p-4 md:p-6 bg-primary text-white shrink-0 shadow-xl relative z-10">
-             <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-tighter flex items-center gap-3"><Maximize className="h-5 w-5 md:h-6 md:w-6"/> Selección de Área</DialogTitle>
-             <DialogDescription className="text-primary-foreground/90 font-medium text-xs md:text-sm">Define el encuadre exacto. El diseño distribuirá el espacio automáticamente.</DialogDescription>
+        <DialogContent className="max-w-[400px] w-[95vw] rounded-[2rem] p-0 overflow-hidden border-none shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
+          <DialogHeader className="p-4 bg-primary text-white shrink-0 shadow-md">
+             <DialogTitle className="text-lg font-black uppercase tracking-tighter flex items-center gap-2"><Maximize className="h-5 w-5"/> Ajuste de Imagen</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 p-4 md:p-10 flex flex-col md:flex-row gap-6 md:gap-10 bg-background overflow-y-auto">
+          
+          <div className="flex-1 p-4 flex flex-col gap-4 bg-background items-center overflow-hidden">
              {currentAdjustingImage && (
                <>
                   <div 
-                    className="flex-1 w-full bg-slate-200 rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border-4 border-muted relative group/crop shadow-2xl cursor-crosshair touch-none shrink-0 min-h-[300px] select-none" 
+                    className="w-full aspect-square bg-slate-100 rounded-2xl overflow-hidden border-4 border-muted relative group/crop shadow-xl cursor-crosshair touch-none shrink-0" 
                     id="crop-container"
                     onMouseMove={handleGlobalMouseMove}
                     onTouchMove={handleGlobalTouchMove}
                     onContextMenu={(e) => e.preventDefault()}
-                    style={{ WebkitTouchCallout: 'none' }}
                   >
                     <img 
                       src={currentAdjustingImage.url} 
-                      className="w-full h-full object-contain select-none opacity-40 transition-opacity group-hover/crop:opacity-50 pointer-events-none" 
+                      className="w-full h-full object-contain opacity-30 pointer-events-none" 
                       draggable={false} 
-                      onContextMenu={(e) => e.preventDefault()}
                     />
-                    <div className="absolute inset-0 bg-black/50 pointer-events-none" />
                     
                     <div 
-                      className="absolute border-4 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move transition-colors hover:border-primary/70 z-[60]" 
-                      style={{ left: `${currentAdjustingImage.crop.x}%`, top: `${currentAdjustingImage.crop.y}%`, width: `${currentAdjustingImage.crop.width}%`, height: `${currentAdjustingImage.crop.height}%` }}
+                      className="absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move z-[60]" 
+                      style={{ 
+                        left: `${currentAdjustingImage.crop.x}%`, 
+                        top: `${currentAdjustingImage.crop.y}%`, 
+                        width: `${currentAdjustingImage.crop.width}%`, 
+                        height: `${currentAdjustingImage.crop.height}%` 
+                      }}
                       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('move'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
                       onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('move'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
                     >
-                      <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-40 pointer-events-none">
+                      <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-30 pointer-events-none">
                          {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
                       </div>
                       
-                      <div 
-                        className="absolute -top-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-nw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
-                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('nw'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
-                      
-                      <div 
-                        className="absolute -top-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-ne-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
-                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('ne'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
-                      
-                      <div 
-                        className="absolute -bottom-2.5 -left-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-sw-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
-                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('sw'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
-                      
-                      <div 
-                        className="absolute -bottom-2.5 -right-2.5 w-6 h-6 md:w-7 md:h-7 bg-white rounded-full border-2 border-primary cursor-se-resize shadow-2xl flex items-center justify-center transition-transform hover:scale-125 z-[70]" 
-                        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                        onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType('se'); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
-                      ><div className="w-1 h-1 md:w-1.5 md:h-1.5 bg-primary rounded-full" /></div>
+                      {/* Handles */}
+                      {['nw', 'ne', 'sw', 'se'].map((h) => (
+                        <div 
+                          key={h}
+                          className={cn(
+                            "absolute w-6 h-6 bg-white rounded-full border-2 border-primary shadow-lg z-[70] transition-transform hover:scale-110",
+                            h === 'nw' && "-top-3 -left-3 cursor-nw-resize",
+                            h === 'ne' && "-top-3 -right-3 cursor-ne-resize",
+                            h === 'sw' && "-bottom-3 -left-3 cursor-sw-resize",
+                            h === 'se' && "-bottom-3 -right-3 cursor-se-resize"
+                          )}
+                          onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingCrop(true); setCropDragType(h as any); setDragStartPos({ x: e.clientX, y: e.clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                          onTouchStart={(e) => { e.stopPropagation(); setIsDraggingCrop(true); setCropDragType(h as any); setDragStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY }); setInitialCrop({ ...currentAdjustingImage.crop }); }}
+                        />
+                      ))}
                       
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
-                        <img src={currentAdjustingImage.url} className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` }} draggable={false} onContextMenu={(e) => e.preventDefault()} />
+                        <img 
+                          src={currentAdjustingImage.url} 
+                          className="absolute max-w-none pointer-events-none" 
+                          style={{ 
+                            width: `${(100 / currentAdjustingImage.crop.width) * 100}%`, 
+                            height: `${(100 / currentAdjustingImage.crop.height) * 100}%`, 
+                            left: `-${(currentAdjustingImage.crop.x / currentAdjustingImage.crop.width) * 100}%`, 
+                            top: `-${(currentAdjustingImage.crop.y / currentAdjustingImage.crop.height) * 100}%` 
+                          }} 
+                        />
                       </div>
                     </div>
                   </div>
-                  <div className="w-full md:w-80 flex flex-col gap-4 md:gap-8 shrink-0">
-                     <div className="p-4 md:p-6 bg-card rounded-[1.5rem] md:rounded-[2rem] border-2 border-border shadow-2xl space-y-4 md:space-y-6">
-                        <div className="flex items-center gap-2 mb-1"><RotateCcw className="h-4 w-4 md:h-5 md:w-5 text-primary" /><span className="text-[10px] md:text-[11px] font-black uppercase tracking-widest text-muted-foreground">Opciones</span></div>
-                        <Button variant="outline" className="w-full h-10 md:h-12 rounded-xl bg-background border-2 shadow-md hover:border-primary transition-all active:scale-95 font-bold text-xs md:text-sm" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-4 w-4 mr-2" /> Restaurar Original</Button>
-                        <p className="text-[9px] md:text-[10px] text-muted-foreground font-semibold leading-relaxed text-center">Ajusta el área para cambiar la forma de la imagen en el collage sin estirarla.</p>
-                     </div>
-                     <div className="mt-auto pt-4 md:pt-6 border-t-2">
-                        <Button variant="ghost" className="w-full h-12 md:h-14 rounded-2xl gap-3 hover:bg-destructive/10 text-destructive transition-all active:scale-95 text-xs md:text-sm font-black uppercase tracking-widest bg-destructive/5" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
-                           <Trash2 className="h-5 w-5 md:h-6 md:w-6" /> Eliminar Imagen
-                        </Button>
-                     </div>
+
+                  <div className="w-full flex gap-2">
+                    <Button variant="outline" className="flex-1 h-10 rounded-xl font-bold text-xs" onClick={() => updateImageCrop(currentAdjustingImage.id, { x: 0, y: 0, width: 100, height: 100 })}><RotateCcw className="h-3 w-3 mr-2" /> Restaurar</Button>
+                    <Button variant="ghost" className="flex-1 h-10 rounded-xl font-bold text-xs text-destructive hover:bg-destructive/10" onClick={() => { setImages(prev => prev.filter(i => i.id !== currentAdjustingImage.id)); setAdjustingImageId(null); }}>
+                       <Trash2 className="h-3 w-3 mr-2" /> Eliminar
+                    </Button>
                   </div>
                </>
              )}
           </div>
-          <DialogFooter className="p-4 md:p-6 bg-muted/40 border-t-2 shrink-0">
-             <Button className="w-full md:w-auto h-14 md:h-16 px-10 md:px-20 bg-primary font-black rounded-[1.25rem] md:rounded-[1.5rem] uppercase tracking-widest shadow-2xl active:scale-95 text-sm md:text-lg gap-3" onClick={() => setAdjustingImageId(null)}>Aplicar Ajustes <Check className="h-6 w-6 md:h-7 md:w-7"/></Button>
+          
+          <DialogFooter className="p-4 bg-muted/40 border-t-2 shrink-0">
+             <Button className="w-full h-12 bg-primary font-black rounded-xl uppercase tracking-widest shadow-lg active:scale-95 text-xs" onClick={() => setAdjustingImageId(null)}>Aplicar Ajustes <Check className="h-4 w-4 ml-2"/></Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
