@@ -90,6 +90,9 @@ import { ThemeToggle } from "./ThemeToggle";
 import logo from "@/app/icono.png";
 import { cn } from "@/lib/utils";
 
+type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
+type BgMode = 'cover' | 'contain' | 'repeat';
+
 interface CollageImage {
   id: string;
   url: string;
@@ -162,14 +165,14 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
       const rowAspects = croppedAspects.slice(rowStartIdx, rowEndIdx);
       const totalAspect = rowAspects.reduce((a, b) => a + b, 0);
       
-      let h = (containerWidth - (gapPx * (rowSize + 1))) / totalAspect;
+      const availableW = containerWidth - (gapPx * (rowSize + 1));
+      let h = availableW / totalAspect;
       if (h > (rowHeight - (gapPx * 2))) h = rowHeight - (gapPx * 2);
       
       currentMinHeightInLayout = Math.min(currentMinHeightInLayout, h);
 
       const rowW = totalAspect * h;
-      const remainingW = containerWidth - rowW - (gapPx * (rowSize + 1));
-      const offsetX = gapPx + (remainingW / 2);
+      const offsetX = gapPx + (containerWidth - rowW - (gapPx * (rowSize + 1))) / 2;
       
       let currentX = offsetX;
       for (let i = 0; i < rowSize; i++) {
@@ -298,70 +301,76 @@ function CropEditorContent({
         </Button>
       </div>
       
-      <div className="flex-1 p-6 flex flex-col gap-6 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
+      <div className="flex-1 p-4 md:p-6 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
         <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
-          <div 
-            ref={containerRef}
-            className="relative bg-slate-100 shadow-2xl cursor-crosshair touch-none overflow-hidden max-w-full max-h-full" 
-            style={{ 
-              aspectRatio: imgAspect,
-              width: imgAspect > 1 ? '100%' : 'auto',
-              height: imgAspect > 1 ? 'auto' : '100%'
-            }}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            <img 
-              src={img.url} 
-              className="w-full h-full object-cover opacity-40 pointer-events-none" 
-              draggable={false} 
-              alt=""
-            />
-            
-            <div 
-              className="absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move z-[60]" 
-              style={{ left: `${localCrop.x}%`, top: `${localCrop.y}%`, width: `${localCrop.width}%`, height: `${localCrop.height}%` }}
-              onMouseDown={(e) => startDrag(e, 'move')}
-              onTouchStart={(e) => startDrag(e, 'move')}
+          {/* Square Outer Container */}
+          <div className="relative aspect-square w-full h-full max-w-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20">
+             {/* Dynamic Image Inner Container (Bound by Square) */}
+             <div 
+              ref={containerRef}
+              className="relative bg-white shadow-2xl cursor-crosshair touch-none overflow-hidden" 
+              style={{ 
+                aspectRatio: imgAspect,
+                width: imgAspect > 1 ? '100%' : 'auto',
+                height: imgAspect > 1 ? 'auto' : '100%',
+                maxWidth: '100%',
+                maxHeight: '100%'
+              }}
+              onContextMenu={(e) => e.preventDefault()}
             >
-              <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-50 pointer-events-none">
-                 {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
-              </div>
+              <img 
+                src={img.url} 
+                className="w-full h-full object-cover opacity-40 pointer-events-none" 
+                draggable={false} 
+                alt=""
+              />
               
-              {['nw', 'ne', 'sw', 'se'].map((h) => (
-                <div 
-                  key={h}
-                  className={cn(
-                    "absolute w-8 h-8 bg-white rounded-full border-2 border-primary shadow-xl z-[70] transition-transform hover:scale-110 flex items-center justify-center",
-                    h === 'nw' && "-top-4 -left-4 cursor-nw-resize",
-                    h === 'ne' && "-top-4 -right-4 cursor-ne-resize",
-                    h === 'sw' && "-bottom-4 -left-4 cursor-sw-resize",
-                    h === 'se' && "-bottom-4 -right-4 cursor-se-resize"
-                  )}
-                  onMouseDown={(e) => startDrag(e, h as any)}
-                  onTouchStart={(e) => startDrag(e, h as any)}
-                >
-                  <div className="w-1.5 h-1.5 bg-primary rounded-full" />
+              <div 
+                className="absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move z-[60]" 
+                style={{ left: `${localCrop.x}%`, top: `${localCrop.y}%`, width: `${localCrop.width}%`, height: `${localCrop.height}%` }}
+                onMouseDown={(e) => startDrag(e, 'move')}
+                onTouchStart={(e) => startDrag(e, 'move')}
+              >
+                <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-50 pointer-events-none">
+                   {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
                 </div>
-              ))}
-              
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
-                <img 
-                  src={img.url} 
-                  className="absolute max-w-none pointer-events-none" 
-                  style={{ 
-                    width: `${(100 / localCrop.width) * 100}%`, 
-                    height: `${(100 / localCrop.height) * 100}%`, 
-                    left: `-${(localCrop.x / localCrop.width) * 100}%`, 
-                    top: `-${(localCrop.y / localCrop.height) * 100}%` 
-                  }} 
-                  alt=""
-                />
+                
+                {['nw', 'ne', 'sw', 'se'].map((h) => (
+                  <div 
+                    key={h}
+                    className={cn(
+                      "absolute w-8 h-8 bg-white rounded-full border-2 border-primary shadow-xl z-[70] transition-transform hover:scale-110 flex items-center justify-center",
+                      h === 'nw' && "-top-4 -left-4 cursor-nw-resize",
+                      h === 'ne' && "-top-4 -right-4 cursor-ne-resize",
+                      h === 'sw' && "-bottom-4 -left-4 cursor-sw-resize",
+                      h === 'se' && "-bottom-4 -right-4 cursor-se-resize"
+                    )}
+                    onMouseDown={(e) => startDrag(e, h as any)}
+                    onTouchStart={(e) => startDrag(e, h as any)}
+                  >
+                    <div className="w-1.5 h-1.5 bg-primary rounded-full" />
+                  </div>
+                ))}
+                
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+                  <img 
+                    src={img.url} 
+                    className="absolute max-w-none pointer-events-none" 
+                    style={{ 
+                      width: `${(100 / localCrop.width) * 100}%`, 
+                      height: `${(100 / localCrop.height) * 100}%`, 
+                      left: `-${(localCrop.x / localCrop.width) * 100}%`, 
+                      top: `-${(localCrop.y / localCrop.height) * 100}%` 
+                    }} 
+                    alt=""
+                  />
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="w-full flex gap-3 shrink-0 px-4">
+        <div className="w-full flex gap-3 shrink-0">
           <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
             <RotateCcw className="h-4 w-4" /> Restaurar
           </Button>
@@ -371,7 +380,7 @@ function CropEditorContent({
         </div>
       </div>
       
-      <div className="p-6 border-t bg-background shrink-0 w-full">
+      <div className="p-4 md:p-6 border-t bg-background shrink-0 w-full">
          <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-2xl uppercase tracking-[0.2em] shadow-xl shadow-primary/20 active:scale-95 text-sm gap-2" onClick={() => onApply(localCrop)}>
             Aplicar Ajustes <Check className="h-5 w-5"/>
          </Button>
@@ -1175,7 +1184,6 @@ export default function CollageEditor() {
                     const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const isActive = activeSection === section.id;
                     const justifiedLayout = sectionLayoutsData[section.id] || [];
-                    const pad = spacing;
                     
                     const controlsScale = Math.min(1, section.height / 20);
                     
@@ -1416,4 +1424,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
