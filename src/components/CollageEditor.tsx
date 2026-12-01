@@ -133,12 +133,7 @@ const GRADIENTS = [
   { name: 'Luxury', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
 ];
 
-const BASE_EXPORT_WIDTH = 2400;
-
-type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
-type BgMode = 'cover' | 'contain' | 'repeat';
-
-function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number): CellLayout[] {
+function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number, gapPx: number): CellLayout[] {
   if (imgs.length === 0) return [];
   
   const croppedAspects = imgs.map(img => {
@@ -167,16 +162,16 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
       const rowAspects = croppedAspects.slice(rowStartIdx, rowEndIdx);
       const totalAspect = rowAspects.reduce((a, b) => a + b, 0);
       
-      let h = containerWidth / totalAspect;
-      if (h > rowHeight) h = rowHeight;
+      let h = (containerWidth - (gapPx * (rowSize + 1))) / totalAspect;
+      if (h > (rowHeight - (gapPx * 2))) h = rowHeight - (gapPx * 2);
       
       currentMinHeightInLayout = Math.min(currentMinHeightInLayout, h);
 
       const rowW = totalAspect * h;
-      const remainingW = containerWidth - rowW;
-      const gap = (rowSize > 0) ? (remainingW / (rowSize + 1)) : 0;
+      const remainingW = containerWidth - rowW - (gapPx * (rowSize + 1));
+      const offsetX = gapPx + (remainingW / 2);
       
-      let currentX = gap;
+      let currentX = offsetX;
       for (let i = 0; i < rowSize; i++) {
         const itemIdx = rowStartIdx + i;
         const itemW = rowAspects[i] * h;
@@ -186,7 +181,7 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
           w: (itemW / containerWidth) * 100,
           h: (h / containerHeight) * 100
         };
-        currentX += itemW + gap;
+        currentX += itemW + gapPx;
       }
     }
 
@@ -215,7 +210,14 @@ function CropEditorContent({
   const [dragType, setDragType] = useState<'move' | 'nw' | 'ne' | 'sw' | 'se' | null>(null);
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
   const [startCrop, setStartCrop] = useState({ ...img.crop });
+  const [imgAspect, setImgAspect] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const i = new window.Image();
+    i.src = img.url;
+    i.onload = () => setImgAspect(i.width / i.height);
+  }, [img.url]);
 
   const handleGlobalMove = useCallback((clientX: number, clientY: number) => {
     if (!isDragging || !dragType || !containerRef.current) return;
@@ -285,7 +287,7 @@ function CropEditorContent({
 
   return (
     <>
-      <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-10">
+      <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-12">
         <div className="flex items-center gap-2">
           <Maximize className="h-4 w-4"/> 
           <DialogTitle className="text-xs font-black uppercase tracking-tighter">Ajuste de Imagen</DialogTitle>
@@ -296,16 +298,21 @@ function CropEditorContent({
         </Button>
       </div>
       
-      <div className="flex-1 p-3 flex flex-col gap-3 items-center justify-center min-h-0 overflow-hidden">
-        <div className="w-full flex-1 flex items-center justify-center bg-slate-50 rounded-xl overflow-hidden border-2 border-dashed border-muted relative max-h-[40vh]">
+      <div className="flex-1 p-6 flex flex-col gap-6 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
+        <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
           <div 
             ref={containerRef}
-            className="relative bg-slate-100 shadow-lg cursor-crosshair touch-none overflow-hidden aspect-square flex items-center justify-center h-full w-auto" 
+            className="relative bg-slate-100 shadow-2xl cursor-crosshair touch-none overflow-hidden max-w-full max-h-full" 
+            style={{ 
+              aspectRatio: imgAspect,
+              width: imgAspect > 1 ? '100%' : 'auto',
+              height: imgAspect > 1 ? 'auto' : '100%'
+            }}
             onContextMenu={(e) => e.preventDefault()}
           >
             <img 
               src={img.url} 
-              className="w-full h-full object-contain opacity-30 pointer-events-none" 
+              className="w-full h-full object-cover opacity-40 pointer-events-none" 
               draggable={false} 
               alt=""
             />
@@ -316,7 +323,7 @@ function CropEditorContent({
               onMouseDown={(e) => startDrag(e, 'move')}
               onTouchStart={(e) => startDrag(e, 'move')}
             >
-              <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-30 pointer-events-none">
+              <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-50 pointer-events-none">
                  {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
               </div>
               
@@ -324,21 +331,23 @@ function CropEditorContent({
                 <div 
                   key={h}
                   className={cn(
-                    "absolute w-6 h-6 bg-white rounded-full border-2 border-primary shadow-lg z-[70] transition-transform hover:scale-110",
-                    h === 'nw' && "-top-3 -left-3 cursor-nw-resize",
-                    h === 'ne' && "-top-3 -right-3 cursor-ne-resize",
-                    h === 'sw' && "-bottom-3 -left-3 cursor-sw-resize",
-                    h === 'se' && "-bottom-3 -right-3 cursor-se-resize"
+                    "absolute w-8 h-8 bg-white rounded-full border-2 border-primary shadow-xl z-[70] transition-transform hover:scale-110 flex items-center justify-center",
+                    h === 'nw' && "-top-4 -left-4 cursor-nw-resize",
+                    h === 'ne' && "-top-4 -right-4 cursor-ne-resize",
+                    h === 'sw' && "-bottom-4 -left-4 cursor-sw-resize",
+                    h === 'se' && "-bottom-4 -right-4 cursor-se-resize"
                   )}
                   onMouseDown={(e) => startDrag(e, h as any)}
                   onTouchStart={(e) => startDrag(e, h as any)}
-                />
+                >
+                  <div className="w-1.5 h-1.5 bg-primary rounded-full" />
+                </div>
               ))}
               
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
                 <img 
                   src={img.url} 
-                  className="absolute max-w-none pointer-events-none h-full w-auto object-contain" 
+                  className="absolute max-w-none pointer-events-none" 
                   style={{ 
                     width: `${(100 / localCrop.width) * 100}%`, 
                     height: `${(100 / localCrop.height) * 100}%`, 
@@ -352,19 +361,19 @@ function CropEditorContent({
           </div>
         </div>
 
-        <div className="w-full flex gap-2 shrink-0">
-          <Button variant="outline" size="sm" className="flex-1 h-9 rounded-xl font-bold text-[10px]" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
-            <RotateCcw className="h-3 w-3 mr-1" /> Restaurar
+        <div className="w-full flex gap-3 shrink-0 px-4">
+          <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
+            <RotateCcw className="h-4 w-4" /> Restaurar
           </Button>
-          <Button variant="ghost" size="sm" className="flex-1 h-9 rounded-xl font-bold text-[10px] text-destructive hover:bg-destructive/10" onClick={onDelete}>
-             <Trash2 className="h-3 w-3 mr-1" /> Eliminar
+          <Button variant="ghost" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
+             <Trash2 className="h-4 w-4" /> Eliminar
           </Button>
         </div>
       </div>
       
-      <div className="p-3 border-t-2 shrink-0 w-full bg-slate-50">
-         <Button className="w-full h-11 bg-primary font-black rounded-xl uppercase tracking-widest shadow-lg active:scale-95 text-[11px]" onClick={() => onApply(localCrop)}>
-            Aplicar Ajustes <Check className="h-4 w-4 ml-2"/>
+      <div className="p-6 border-t bg-background shrink-0 w-full">
+         <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-2xl uppercase tracking-[0.2em] shadow-xl shadow-primary/20 active:scale-95 text-sm gap-2" onClick={() => onApply(localCrop)}>
+            Aplicar Ajustes <Check className="h-5 w-5"/>
          </Button>
       </div>
     </>
@@ -521,10 +530,10 @@ export default function CollageEditor() {
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
       const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative);
+      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative, spacing / 4);
     });
     return data;
-  }, [images, sectionsLayout, aspectRatio.ratio]);
+  }, [images, sectionsLayout, aspectRatio.ratio, spacing]);
 
   const finalizeMove = (id: string, targetSectionId: number) => {
     setImages(prev => {
@@ -699,7 +708,7 @@ export default function CollageEditor() {
       const ctx = canvas.getContext('2d');
       if (!ctx || !previewRef.current) return;
       
-      const baseW = BASE_EXPORT_WIDTH; 
+      const baseW = 2400; 
       const baseH = baseW / aspectRatio.ratio;
       canvas.width = baseW;
       canvas.height = baseH;
@@ -784,15 +793,15 @@ export default function CollageEditor() {
         const sWidth = contentW;
         
         const relativeH = (section.height / 100) * (100 / aspectRatio.ratio);
-        const justifiedLayout = getSmartLayout(sImgs, 100, relativeH);
+        const justifiedLayout = getSmartLayout(sImgs, 100, relativeH, spacing * exportScale / 4);
 
         for (let i = 0; i < sImgs.length; i++) {
           const imgData = sImgs[i];
           const layout = justifiedLayout[i];
-          const cellX = outerPad + (layout.x / 100) * sWidth + (pad / 2);
-          const cellY = sTop + (layout.y / 100) * sHeight + (pad / 2);
-          const cellW = (layout.w / 100) * sWidth - pad;
-          const cellH = (layout.h / 100) * sHeight - pad;
+          const cellX = outerPad + (layout.x / 100) * sWidth;
+          const cellY = sTop + (layout.y / 100) * sHeight;
+          const cellW = (layout.w / 100) * sWidth;
+          const cellH = (layout.h / 100) * sHeight;
           if (cellW <= 0 || cellH <= 0) continue;
           
           const img = new window.Image();
@@ -1168,7 +1177,6 @@ export default function CollageEditor() {
                     const justifiedLayout = sectionLayoutsData[section.id] || [];
                     const pad = spacing;
                     
-                    // Intelligent scaling for reorder arrows based on section height - Starts scaling much earlier
                     const controlsScale = Math.min(1, section.height / 20);
                     
                     return (
@@ -1192,7 +1200,7 @@ export default function CollageEditor() {
                         {sectionImages.length === 0 ? (
                           <div className="w-full h-full flex flex-col items-center justify-center gap-2 animate-pulse"><PlusCircle className="h-8 w-8 text-muted-foreground/40 group-hover:scale-125 transition-transform" /><span className="text-[8px] font-black uppercase text-muted-foreground/40 tracking-widest">{t.selectToEdit}</span></div>
                         ) : (
-                          <div className="w-full h-full relative" style={{ padding: `${pad / 2}px` }}>
+                          <div className="w-full h-full relative">
                             {sectionImages.map((img, i) => {
                               const layout = justifiedLayout[i];
                               if (!layout) return null;
@@ -1220,7 +1228,6 @@ export default function CollageEditor() {
                                     top: `${layout.y}%`,
                                     width: `${layout.w}%`, 
                                     height: `${layout.h}%`, 
-                                    padding: `${pad / 2}px`,
                                     touchAction: editMode === 'move-image' ? 'none' : 'auto'
                                   }} 
                                   onClick={(e) => { 
@@ -1326,7 +1333,7 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-[400px] w-[95vw] max-h-[90vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
+        <DialogContent className="max-w-2xl w-[95vw] h-[85vh] md:h-[80vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
           {currentAdjustingImage && (
             <CropEditorContent 
               img={currentAdjustingImage} 
@@ -1409,3 +1416,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
