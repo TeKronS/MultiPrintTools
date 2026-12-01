@@ -95,6 +95,7 @@ type BgMode = 'cover' | 'contain' | 'repeat';
 interface CollageImage {
   id: string;
   url: string;
+  previewUrl: string; // Versión comprimida para rendimiento
   sectionId: number;
   crop: { x: number; y: number; width: number; height: number };
   file: File;
@@ -134,6 +135,32 @@ const GRADIENTS = [
   { name: 'Forest', value: 'linear-gradient(to right, #11998e, #38ef7d)' },
   { name: 'Luxury', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
 ];
+
+// Genera una miniatura ligera para la vista previa
+const generateThumbnail = (file: File): Promise<string> => {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const maxDim = 450;
+      let w = img.width;
+      let h = img.height;
+      if (w > h) {
+        if (w > maxDim) { h = (h * maxDim) / w; w = maxDim; }
+      } else {
+        if (h > maxDim) { w = (w * maxDim) / h; h = maxDim; }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx?.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.6));
+    };
+    img.src = url;
+  });
+};
 
 function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number, gapPercent: number): CellLayout[] {
   if (imgs.length === 0) return [];
@@ -316,7 +343,7 @@ function CropEditorContent({
               <div className="absolute inset-0 flex items-center justify-center">
                 <div style={{ position: 'relative', width: imgAspect >= 1 ? '100%' : `${imgAspect * 100}%`, height: imgAspect >= 1 ? `${(1/imgAspect) * 100}%` : '100%' }}>
                   <img 
-                    src={img.url} 
+                    src={img.previewUrl || img.url} 
                     className="w-full h-full object-contain opacity-40 pointer-events-none select-none" 
                     draggable={false} 
                     alt=""
@@ -350,7 +377,7 @@ function CropEditorContent({
                     
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
                       <img 
-                        src={img.url} 
+                        src={img.previewUrl || img.url} 
                         className="absolute max-w-none pointer-events-none" 
                         style={{ 
                           width: `${(100 / localCrop.width) * 100}%`, 
@@ -494,12 +521,16 @@ export default function CollageEditor() {
 
     const newImgs: CollageImage[] = await Promise.all(files.map(async file => {
       const url = URL.createObjectURL(file);
+      const previewUrl = await generateThumbnail(file); // Generar miniatura optimizada
       const img = new window.Image();
       img.src = url;
       await new Promise(r => img.onload = r);
       return {
         id: Math.random().toString(36).substring(2, 9),
-        url, file, sectionId, 
+        url, 
+        previewUrl,
+        file, 
+        sectionId, 
         crop: { x: 0, y: 0, width: 100, height: 100 },
         aspectRatio: img.width / img.height,
         order: nextOrder++
@@ -818,6 +849,7 @@ export default function CollageEditor() {
           const cellH = (layout.h / 100) * sHeight;
           if (cellW <= 0 || cellH <= 0) continue;
           
+          // IMPORTANTE: Para exportar usamos la URL original de alta resolución
           const img = new window.Image();
           img.src = imgData.url;
           await new Promise(r => img.onload = r);
@@ -1252,7 +1284,7 @@ export default function CollageEditor() {
                                 >
                                   <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
                                     <img 
-                                      src={img.url} 
+                                      src={img.previewUrl || img.url} 
                                       alt="" 
                                       className="w-full h-full object-cover pointer-events-none" 
                                       style={{ 
@@ -1421,3 +1453,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
