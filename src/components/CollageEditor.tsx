@@ -36,7 +36,8 @@ import {
   RotateCcw,
   Maximize,
   Frame,
-  Image as BgImageIcon
+  Image as BgImageIcon,
+  Crop
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
@@ -390,7 +391,6 @@ export default function CollageEditor() {
   const [images, setImages] = useState<CollageImage[]>([]);
   const [activeSection, setActiveSection] = useState(1);
   
-  // Units changed to pixels (px) as per user request
   const [spacing, setSpacing] = useState(8); 
   const [outerPadding, setOuterPadding] = useState(8); 
   
@@ -704,7 +704,6 @@ export default function CollageEditor() {
       canvas.width = baseW;
       canvas.height = baseH;
       
-      // Scaling factor from preview to export
       const previewW = previewRef.current.offsetWidth;
       const exportScale = baseW / previewW;
       
@@ -1021,16 +1020,16 @@ export default function CollageEditor() {
           className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent"
           onClick={() => setEditMode(editMode === 'adjust' ? 'none' : 'adjust')}
         >
-          <Pencil className="h-5 w-5" />
-          <span className="text-[8px] font-black uppercase tracking-tighter">Ajustar</span>
+          <Crop className="h-5 w-5" />
+          <span className="text-[8px] font-black uppercase tracking-tighter">RECORTE</span>
         </Button>
         <Button 
           variant={editMode === 'move-image' ? 'default' : 'ghost'} 
           className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent"
           onClick={() => setEditMode(editMode === 'move-image' ? 'none' : 'move-image')}
         >
-          <Move className="h-5 w-5" />
-          <span className="text-[8px] font-black uppercase tracking-tighter">Mover</span>
+          <Pencil className="h-5 w-5" />
+          <span className="text-[8px] font-black uppercase tracking-tighter">AJUSTAR</span>
         </Button>
         <Button 
           variant={editMode === 'move-section' ? 'default' : 'ghost'} 
@@ -1038,7 +1037,7 @@ export default function CollageEditor() {
           onClick={() => setEditMode(editMode === 'move-section' ? 'none' : 'move-section')}
         >
           <Layers className="h-5 w-5" />
-          <span className="text-[8px] font-black uppercase tracking-tighter">Orden</span>
+          <span className="text-[8px] font-black uppercase tracking-tighter">ORDEN</span>
         </Button>
       </div>
       <div className="flex gap-2">
@@ -1169,8 +1168,8 @@ export default function CollageEditor() {
                     const justifiedLayout = sectionLayoutsData[section.id] || [];
                     const pad = spacing;
                     
-                    // Intelligent scaling for reorder arrows based on section height
-                    const controlsScale = Math.min(1, section.height / 10);
+                    // Intelligent scaling for reorder arrows based on section height - Starts scaling much earlier
+                    const controlsScale = Math.min(1, section.height / 20);
                     
                     return (
                       <div 
@@ -1251,7 +1250,7 @@ export default function CollageEditor() {
                                     
                                     {editMode === 'move-image' && !isBeingDragged && (
                                       <div className="absolute inset-0 bg-primary/0 hover:bg-primary/10 transition-colors pointer-events-none border-2 border-transparent group-hover/img:border-primary/40 flex items-center justify-center">
-                                        <Move className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow-md" />
+                                        <Pencil className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow-md" />
                                       </div>
                                     )}
                                   </div>
@@ -1278,12 +1277,12 @@ export default function CollageEditor() {
 
                         {editMode === 'move-section' && !showConfig && (
                           <div 
-                            className="absolute left-3 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/95 p-1.5 rounded-[1.25rem] border-2 shadow-2xl origin-left"
+                            className="absolute left-3 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-50 bg-background/95 p-1 rounded-full border-2 shadow-2xl origin-left"
                             style={{ transform: `translateY(-50%) scale(${controlsScale})` }}
                           >
-                            <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-xl" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'up'); }}><ArrowUp className="h-5 w-5" /></Button>
-                            <div className="h-5 flex items-center justify-center"><GripVertical className="h-4 w-4 text-muted-foreground opacity-50" /></div>
-                            <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-xl" disabled={idx === numSections - 1} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'down'); }}><ArrowDown className="h-5 w-5" /></Button>
+                            <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-full" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'up'); }}><ArrowUp className="h-5 w-5" /></Button>
+                            <div className="h-4 flex items-center justify-center"><GripVertical className="h-4 w-4 text-muted-foreground opacity-30" /></div>
+                            <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-primary/10 rounded-full" disabled={idx === numSections - 1} onClick={(e) => { e.stopPropagation(); moveSection(idx, 'down'); }}><ArrowDown className="h-5 w-5" /></Button>
                           </div>
                         )}
 
@@ -1311,8 +1310,8 @@ export default function CollageEditor() {
              <div className="flex flex-col gap-2">
                 <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Herramientas de Edición</span>
                 <div className="grid grid-cols-3 gap-2">
-                   <Button variant={editMode === 'adjust' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('adjust')} title="Ajustar Imagen"><Pencil className="h-5 w-5"/></Button>
-                   <Button variant={editMode === 'move-image' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('move-image')} title="Mover Imagen"><Move className="h-5 w-5"/></Button>
+                   <Button variant={editMode === 'adjust' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('adjust')} title="Recorte"><Crop className="h-5 w-5"/></Button>
+                   <Button variant={editMode === 'move-image' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('move-image')} title="Ajustar"><Pencil className="h-5 w-5"/></Button>
                    <Button variant={editMode === 'move-section' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('move-section')} title="Reordenar Secciones"><Layers className="h-5 w-5"/></Button>
                 </div>
              </div>
