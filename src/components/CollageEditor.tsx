@@ -68,7 +68,7 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter as AlertFooter,
+  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -300,7 +300,7 @@ function CropEditorContent({
       </div>
       
       <div className="flex-1 p-0 md:p-0 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
-        <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
+        <div className="w-full flex-1 flex items-center justify-center relative min-h-0 p-4">
           <div className="relative aspect-square h-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-2">
              <div 
               ref={containerRef}
@@ -367,11 +367,11 @@ function CropEditorContent({
           </div>
         </div>
 
-        <div className="w-full flex gap-2 shrink-0 px-2">
-          <Button variant="outline" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
+        <div className="w-full flex gap-2 shrink-0 px-4 pb-2">
+          <Button variant="outline" size="sm" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
             <RotateCcw className="h-3.5 w-3.5" /> Restaurar
           </Button>
-          <Button variant="outline" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
+          <Button variant="outline" size="sm" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
              <Trash2 className="h-3.5 w-3.5" /> Eliminar
           </Button>
         </div>
@@ -1421,3 +1421,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
