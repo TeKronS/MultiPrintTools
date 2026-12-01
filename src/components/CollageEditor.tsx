@@ -135,7 +135,7 @@ const GRADIENTS = [
   { name: 'Luxury', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
 ];
 
-function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number, gapPx: number): CellLayout[] {
+function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number, gapPercent: number): CellLayout[] {
   if (imgs.length === 0) return [];
   
   const croppedAspects = imgs.map(img => {
@@ -164,26 +164,26 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
       const rowAspects = croppedAspects.slice(rowStartIdx, rowEndIdx);
       const totalAspect = rowAspects.reduce((a, b) => a + b, 0);
       
-      const availableW = containerWidth - (gapPx * (rowSize + 1));
+      const availableW = containerWidth - (gapPercent * (rowSize + 1));
       let h = availableW / totalAspect;
-      if (h > (rowHeight - (gapPx * 2))) h = rowHeight - (gapPx * 2);
+      if (h > (rowHeight - (gapPercent * 2))) h = rowHeight - (gapPercent * 2);
       
       currentMinHeightInLayout = Math.min(currentMinHeightInLayout, h);
 
       const rowW = totalAspect * h;
-      const offsetX = gapPx + (containerWidth - rowW - (gapPx * (rowSize + 1))) / 2;
+      const offsetX = gapPercent + (containerWidth - rowW - (gapPercent * (rowSize + 1))) / 2;
       
       let currentX = offsetX;
       for (let i = 0; i < rowSize; i++) {
         const itemIdx = rowStartIdx + i;
         const itemW = rowAspects[i] * h;
         currentLayout[itemIdx] = {
-          x: (currentX / containerWidth) * 100,
-          y: ((r * rowHeight + (rowHeight - h) / 2) / containerHeight) * 100,
-          w: (itemW / containerWidth) * 100,
-          h: (h / containerHeight) * 100
+          x: currentX,
+          y: (r * rowHeight + (rowHeight - h) / 2),
+          w: itemW,
+          h: h
         };
-        currentX += itemW + gapPx;
+        currentX += itemW + gapPercent;
       }
     }
 
@@ -305,61 +305,64 @@ function CropEditorContent({
               ref={containerRef}
               className="relative bg-white shadow-2xl cursor-crosshair touch-none" 
               style={{ 
-                aspectRatio: imgAspect,
-                width: imgAspect > 1 ? '100%' : `${imgAspect * 100}%`,
-                height: imgAspect > 1 ? `${(1/imgAspect) * 100}%` : '100%',
+                aspectRatio: 1,
+                width: '100%',
+                height: '100%',
                 maxWidth: '100%',
                 maxHeight: '100%'
               }}
               onContextMenu={(e) => e.preventDefault()}
             >
-              <img 
-                src={img.url} 
-                className="w-full h-full object-contain opacity-40 pointer-events-none select-none" 
-                draggable={false} 
-                alt=""
-              />
-              
-              <div 
-                className="absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move z-[60]" 
-                style={{ left: `${localCrop.x}%`, top: `${localCrop.y}%`, width: `${localCrop.width}%`, height: `${localCrop.height}%` }}
-                onMouseDown={(e) => startDrag(e, 'move')}
-                onTouchStart={(e) => startDrag(e, 'move')}
-              >
-                <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-50 pointer-events-none">
-                   {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
-                </div>
-                
-                {['nw', 'ne', 'sw', 'se'].map((h) => (
-                  <div 
-                    key={h}
-                    className={cn(
-                      "absolute w-8 h-8 bg-white rounded-full border-2 border-primary shadow-xl z-[70] transition-transform hover:scale-110 flex items-center justify-center",
-                      h === 'nw' && "-top-4 -left-4 cursor-nw-resize",
-                      h === 'ne' && "-top-4 -right-4 cursor-ne-resize",
-                      h === 'sw' && "-bottom-4 -left-4 cursor-sw-resize",
-                      h === 'se' && "-bottom-4 -right-4 cursor-se-resize"
-                    )}
-                    onMouseDown={(e) => startDrag(e, h as any)}
-                    onTouchStart={(e) => startDrag(e, h as any)}
-                  >
-                    <div className="w-1.5 h-1.5 bg-primary rounded-full" />
-                  </div>
-                ))}
-                
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div style={{ position: 'relative', width: imgAspect >= 1 ? '100%' : `${imgAspect * 100}%`, height: imgAspect >= 1 ? `${(1/imgAspect) * 100}%` : '100%' }}>
                   <img 
                     src={img.url} 
-                    className="absolute max-w-none pointer-events-none" 
-                    style={{ 
-                      width: `${(100 / localCrop.width) * 100}%`, 
-                      height: `${(100 / localCrop.height) * 100}%`, 
-                      left: `-${(localCrop.x / localCrop.width) * 100}%`, 
-                      top: `-${(localCrop.y / localCrop.height) * 100}%`,
-                      objectFit: 'contain'
-                    }} 
+                    className="w-full h-full object-contain opacity-40 pointer-events-none select-none" 
+                    draggable={false} 
                     alt=""
                   />
+                  <div 
+                    className="absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] cursor-move z-[60]" 
+                    style={{ left: `${localCrop.x}%`, top: `${localCrop.y}%`, width: `${localCrop.width}%`, height: `${localCrop.height}%` }}
+                    onMouseDown={(e) => startDrag(e, 'move')}
+                    onTouchStart={(e) => startDrag(e, 'move')}
+                  >
+                    <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-50 pointer-events-none">
+                       {Array.from({length:9}).map((_,i) => <div key={i} className="border-[0.5px] border-white/50" />)}
+                    </div>
+                    
+                    {['nw', 'ne', 'sw', 'se'].map((h) => (
+                      <div 
+                        key={h}
+                        className={cn(
+                          "absolute w-8 h-8 bg-white rounded-full border-2 border-primary shadow-xl z-[70] transition-transform hover:scale-110 flex items-center justify-center",
+                          h === 'nw' && "-top-4 -left-4 cursor-nw-resize",
+                          h === 'ne' && "-top-4 -right-4 cursor-ne-resize",
+                          h === 'sw' && "-bottom-4 -left-4 cursor-sw-resize",
+                          h === 'se' && "-bottom-4 -right-4 cursor-se-resize"
+                        )}
+                        onMouseDown={(e) => startDrag(e, h as any)}
+                        onTouchStart={(e) => startDrag(e, h as any)}
+                      >
+                        <div className="w-1.5 h-1.5 bg-primary rounded-full" />
+                      </div>
+                    ))}
+                    
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+                      <img 
+                        src={img.url} 
+                        className="absolute max-w-none pointer-events-none" 
+                        style={{ 
+                          width: `${(100 / localCrop.width) * 100}%`, 
+                          height: `${(100 / localCrop.height) * 100}%`, 
+                          left: `-${(localCrop.x / localCrop.width) * 100}%`, 
+                          top: `-${(localCrop.y / localCrop.height) * 100}%`,
+                          objectFit: 'contain'
+                        }} 
+                        alt=""
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -532,13 +535,16 @@ export default function CollageEditor() {
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
+    const pW = previewRef.current?.offsetWidth || 450;
+    const gapPercent = (spacing / pW) * 100;
+
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
       const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative, spacing / 4);
+      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative, gapPercent);
     });
     return data;
-  }, [images, sectionsLayout, aspectRatio.ratio, spacing]);
+  }, [images, sectionsLayout, aspectRatio.ratio, spacing, mounted]);
 
   const finalizeMove = (id: string, targetSectionId: number) => {
     setImages(prev => {
@@ -718,7 +724,7 @@ export default function CollageEditor() {
       canvas.width = baseW;
       canvas.height = baseH;
       
-      const previewW = previewRef.current.offsetWidth;
+      const previewW = previewRef.current.offsetWidth || 450;
       const exportScale = baseW / previewW;
       
       const outerPad = outerPadding * exportScale;
@@ -788,6 +794,8 @@ export default function CollageEditor() {
       const usableW = canvas.width - (outerPad * 2);
       const usableH = canvas.height - (outerPad * 2);
 
+      const gapPercentageForSmartLayout = (spacing / previewW) * 100;
+
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
         if (sImgs.length === 0) continue;
@@ -797,7 +805,7 @@ export default function CollageEditor() {
         const sWidth = usableW;
         
         const sHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-        const justifiedLayout = getSmartLayout(sImgs, 100, sHeightRelative, spacing / 4);
+        const justifiedLayout = getSmartLayout(sImgs, 100, sHeightRelative, gapPercentageForSmartLayout);
 
         for (let i = 0; i < sImgs.length; i++) {
           const imgData = sImgs[i];
@@ -1318,15 +1326,7 @@ export default function CollageEditor() {
 
         <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.1)] z-20">
           <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
-          <div className="p-6 border-t bg-muted/50 space-y-4">
-             <div className="flex flex-col gap-2">
-                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Herramientas de Edición</span>
-                <div className="grid grid-cols-3 gap-2">
-                   <Button variant={editMode === 'adjust' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('adjust')} title="Recorte"><Crop className="h-5 w-5"/></Button>
-                   <Button variant={editMode === 'move-image' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('move-image')} title="Ajustar"><Pencil className="h-5 w-5"/></Button>
-                   <Button variant={editMode === 'move-section' ? 'default' : 'outline'} className="h-12 p-0 shadow-xl rounded-xl border-2 active:scale-95" onClick={() => setEditMode('move-section')} title="Reordenar Secciones"><Layers className="h-5 w-5"/></Button>
-                </div>
-             </div>
+          <div className="p-6 border-t bg-muted/50">
              <Button className="w-full h-14 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95 text-xs uppercase tracking-widest" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
               {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               {t.exportJpg}
