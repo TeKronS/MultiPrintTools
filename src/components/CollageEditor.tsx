@@ -290,8 +290,8 @@ function CropEditorContent({
     <>
       <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-12">
         <div className="flex items-center gap-2">
-          <Maximize className="h-4 w-4"/> 
-          <DialogTitle className="text-xs font-black uppercase tracking-tighter">Ajuste de Imagen</DialogTitle>
+          <Crop className="h-4 w-4"/> 
+          <DialogTitle className="text-xs font-black uppercase tracking-tighter">Recorte de Imagen</DialogTitle>
           <DialogDescription className="sr-only">Recorta y encuadra la fotografía seleccionada</DialogDescription>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8 text-white hover:bg-white/20 rounded-full" onClick={onCancel}>
@@ -301,16 +301,15 @@ function CropEditorContent({
       
       <div className="flex-1 p-4 md:p-6 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
         <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
-          {/* Strict Square Outer Area */}
-          <div className="relative aspect-square w-full h-full max-w-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-2">
-             {/* Dynamic Image Container - Scaled to fit Square parent */}
+          <div className="relative aspect-square h-full max-w-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-4">
              <div 
               ref={containerRef}
-              className="relative bg-white shadow-2xl cursor-crosshair touch-none overflow-hidden" 
+              className="relative bg-white shadow-2xl cursor-crosshair touch-none" 
               style={{ 
                 aspectRatio: imgAspect,
-                width: imgAspect > 1 ? '100%' : 'auto',
-                height: imgAspect > 1 ? 'auto' : '100%',
+                // Lógica "contain": el lado más largo toca el borde del cuadrado padre
+                width: imgAspect > 1 ? '100%' : `${imgAspect * 100}%`,
+                height: imgAspect > 1 ? `${(1/imgAspect) * 100}%` : '100%',
                 maxWidth: '100%',
                 maxHeight: '100%'
               }}
@@ -318,7 +317,7 @@ function CropEditorContent({
             >
               <img 
                 src={img.url} 
-                className="w-full h-full object-cover opacity-40 pointer-events-none" 
+                className="w-full h-full object-contain opacity-40 pointer-events-none select-none" 
                 draggable={false} 
                 alt=""
               />
@@ -358,7 +357,8 @@ function CropEditorContent({
                       width: `${(100 / localCrop.width) * 100}%`, 
                       height: `${(100 / localCrop.height) * 100}%`, 
                       left: `-${(localCrop.x / localCrop.width) * 100}%`, 
-                      top: `-${(localCrop.y / localCrop.height) * 100}%` 
+                      top: `-${(localCrop.y / localCrop.height) * 100}%`,
+                      objectFit: 'contain'
                     }} 
                     alt=""
                   />
