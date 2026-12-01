@@ -299,15 +299,14 @@ function CropEditorContent({
         </Button>
       </div>
       
-      <div className="flex-1 p-4 md:p-6 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
+      <div className="flex-1 p-2 md:p-4 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
         <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
-          <div className="relative aspect-square h-full max-w-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-4">
+          <div className="relative aspect-square h-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-2">
              <div 
               ref={containerRef}
               className="relative bg-white shadow-2xl cursor-crosshair touch-none" 
               style={{ 
                 aspectRatio: imgAspect,
-                // Lógica "contain": el lado más largo toca el borde del cuadrado padre
                 width: imgAspect > 1 ? '100%' : `${imgAspect * 100}%`,
                 height: imgAspect > 1 ? `${(1/imgAspect) * 100}%` : '100%',
                 maxWidth: '100%',
@@ -368,19 +367,19 @@ function CropEditorContent({
           </div>
         </div>
 
-        <div className="w-full flex gap-3 shrink-0">
-          <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
-            <RotateCcw className="h-4 w-4" /> Restaurar
+        <div className="w-full flex gap-2 shrink-0 px-2">
+          <Button variant="outline" className="flex-1 h-10 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
+            <RotateCcw className="h-3.5 w-3.5" /> Restaurar
           </Button>
-          <Button variant="ghost" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
-             <Trash2 className="h-4 w-4" /> Eliminar
+          <Button variant="ghost" className="flex-1 h-10 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
+             <Trash2 className="h-3.5 w-3.5" /> Eliminar
           </Button>
         </div>
       </div>
       
-      <div className="p-4 md:p-6 border-t bg-background shrink-0 w-full">
-         <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-2xl uppercase tracking-[0.2em] shadow-xl shadow-primary/20 active:scale-95 text-sm gap-2" onClick={() => onApply(localCrop)}>
-            Aplicar Ajustes <Check className="h-5 w-5"/>
+      <div className="p-3 md:p-4 border-t bg-background shrink-0 w-full">
+         <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl uppercase tracking-[0.1em] shadow-xl shadow-primary/20 active:scale-95 text-xs gap-2" onClick={() => onApply(localCrop)}>
+            Aplicar Ajustes <Check className="h-4 w-4"/>
          </Button>
       </div>
     </>
@@ -1339,7 +1338,7 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-2xl w-[95vw] h-[85vh] md:h-[80vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
+        <DialogContent className="max-w-2xl w-[95vw] h-[90vh] md:h-[85vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
           {currentAdjustingImage && (
             <CropEditorContent 
               img={currentAdjustingImage} 
