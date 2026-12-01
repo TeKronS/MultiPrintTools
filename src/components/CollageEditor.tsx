@@ -68,7 +68,7 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
+  AlertDialogFooter as AlertFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -299,7 +299,7 @@ function CropEditorContent({
         </Button>
       </div>
       
-      <div className="flex-1 p-2 md:p-4 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
+      <div className="flex-1 p-0 md:p-0 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
         <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
           <div className="relative aspect-square h-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-2">
              <div 
@@ -368,17 +368,17 @@ function CropEditorContent({
         </div>
 
         <div className="w-full flex gap-2 shrink-0 px-2">
-          <Button variant="outline" className="flex-1 h-10 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
+          <Button variant="outline" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
             <RotateCcw className="h-3.5 w-3.5" /> Restaurar
           </Button>
-          <Button variant="ghost" className="flex-1 h-10 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
+          <Button variant="outline" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
              <Trash2 className="h-3.5 w-3.5" /> Eliminar
           </Button>
         </div>
       </div>
       
       <div className="p-3 md:p-4 border-t bg-background shrink-0 w-full">
-         <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl uppercase tracking-[0.1em] shadow-xl shadow-primary/20 active:scale-95 text-xs gap-2" onClick={() => onApply(localCrop)}>
+         <Button className="w-full h-10 bg-primary hover:bg-primary/90 text-white font-black rounded-xl uppercase tracking-[0.1em] shadow-xl shadow-primary/20 active:scale-95 text-xs gap-2" onClick={() => onApply(localCrop)}>
             Aplicar Ajustes <Check className="h-4 w-4"/>
          </Button>
       </div>
@@ -1125,7 +1125,7 @@ export default function CollageEditor() {
 
       <main className="flex-1 flex overflow-hidden relative pb-20">
         <div className="flex-1 overflow-y-auto bg-muted/30">
-          <div className="min-h-full flex flex-col items-center justify-center py-20 md:py-40 relative">
+          <div className="min-h-full flex flex-col items-center justify-center py-10 md:py-10 relative">
             <div 
               ref={previewRef}
               className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0"
@@ -1338,7 +1338,7 @@ export default function CollageEditor() {
       </main>
 
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
-        <DialogContent className="max-w-2xl w-[95vw] h-[90vh] md:h-[85vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background">
+        <DialogContent className="max-w-2xl w-[95vw] h-[90vh] md:h-[85vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] z-[201] animate-in zoom-in-95 duration-300 flex flex-col bg-background [&>button]:hidden">
           {currentAdjustingImage && (
             <CropEditorContent 
               img={currentAdjustingImage} 
