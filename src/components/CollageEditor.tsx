@@ -229,26 +229,24 @@ function CropEditorContent({
     const dx = ((clientX - startPos.x) / container.width) * 100;
     const dy = ((clientY - startPos.y) / container.height) * 100;
     
-    requestAnimationFrame(() => {
-      setLocalCrop(prev => {
-        let next = { ...prev };
-        if (dragType === 'move') {
-          next.x = Math.min(Math.max(0, startCrop.x + dx), 100 - startCrop.width);
-          next.y = Math.min(Math.max(0, startCrop.y + dy), 100 - startCrop.height);
-        } else {
-          if (dragType.includes('n')) {
-            const newY = Math.max(0, Math.min(startCrop.y + dy, startCrop.y + startCrop.height - 5));
-            next.height = startCrop.height - (newY - startCrop.y); next.y = newY;
-          }
-          if (dragType.includes('s')) next.height = Math.max(5, Math.min(startCrop.height + dy, 100 - startCrop.y));
-          if (dragType.includes('w')) {
-            const newX = Math.max(0, Math.min(startCrop.x + dx, startCrop.x + startCrop.width - 5));
-            next.width = startCrop.width - (newX - startCrop.x); next.x = newX;
-          }
-          if (dragType.includes('e')) next.width = Math.max(5, Math.min(startCrop.width + dx, 100 - startCrop.x));
+    setLocalCrop(prev => {
+      let next = { ...prev };
+      if (dragType === 'move') {
+        next.x = Math.min(Math.max(0, startCrop.x + dx), 100 - startCrop.width);
+        next.y = Math.min(Math.max(0, startCrop.y + dy), 100 - startCrop.height);
+      } else {
+        if (dragType.includes('n')) {
+          const newY = Math.max(0, Math.min(startCrop.y + dy, startCrop.y + startCrop.height - 5));
+          next.height = startCrop.height - (newY - startCrop.y); next.y = newY;
         }
-        return next;
-      });
+        if (dragType.includes('s')) next.height = Math.max(5, Math.min(startCrop.height + dy, 100 - startCrop.y));
+        if (dragType.includes('w')) {
+          const newX = Math.max(0, Math.min(startCrop.x + dx, startCrop.x + startCrop.width - 5));
+          next.width = startCrop.width - (newX - startCrop.x); next.x = newX;
+        }
+        if (dragType.includes('e')) next.width = Math.max(5, Math.min(startCrop.width + dx, 100 - startCrop.x));
+      }
+      return next;
     });
   }, [isDragging, dragType, startPos, startCrop]);
 
@@ -303,9 +301,9 @@ function CropEditorContent({
       
       <div className="flex-1 p-4 md:p-6 flex flex-col gap-4 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
         <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
-          {/* Square Outer Container */}
-          <div className="relative aspect-square w-full h-full max-w-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20">
-             {/* Dynamic Image Inner Container (Bound by Square) */}
+          {/* Strict Square Outer Area */}
+          <div className="relative aspect-square w-full h-full max-w-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-2">
+             {/* Dynamic Image Container - Scaled to fit Square parent */}
              <div 
               ref={containerRef}
               className="relative bg-white shadow-2xl cursor-crosshair touch-none overflow-hidden" 
