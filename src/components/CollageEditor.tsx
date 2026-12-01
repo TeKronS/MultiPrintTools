@@ -29,7 +29,6 @@ import {
   Info,
   AlertTriangle,
   Pencil,
-  Move,
   Layers,
   ArrowUp,
   ArrowDown,
@@ -722,7 +721,6 @@ export default function CollageEditor() {
       const previewW = previewRef.current.offsetWidth;
       const exportScale = baseW / previewW;
       
-      const pad = spacing * exportScale;
       const outerPad = outerPadding * exportScale;
       
       if (bgImageUrl) {
@@ -768,7 +766,7 @@ export default function CollageEditor() {
           const drawX = col.align === 'left' ? leftX : col.align === 'right' ? rightX : centerX;
           if (col.type === 'text' && col.content) {
             ctx.fillStyle = (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'white' : 'black';
-            ctx.font = `bold ${32 * exportScale}px sans-serif`;
+            ctx.font = `bold ${11 * exportScale}px sans-serif`;
             ctx.textAlign = col.align;
             ctx.textBaseline = 'middle';
             ctx.fillText(col.content.toUpperCase(), drawX, hHeight / 2);
@@ -787,23 +785,25 @@ export default function CollageEditor() {
         }
       }
 
-      const contentW = canvas.width - (outerPad * 2);
-      const contentH = canvas.height - (outerPad * 2);
+      const usableW = canvas.width - (outerPad * 2);
+      const usableH = canvas.height - (outerPad * 2);
 
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
         if (sImgs.length === 0) continue;
         
-        const sTop = outerPad + (section.top / 100) * contentH;
-        const sHeight = (section.height / 100) * contentH;
-        const sWidth = contentW;
+        const sTop = outerPad + (section.top / 100) * usableH;
+        const sHeight = (section.height / 100) * usableH;
+        const sWidth = usableW;
         
-        const relativeH = (section.height / 100) * (100 / aspectRatio.ratio);
-        const justifiedLayout = getSmartLayout(sImgs, 100, relativeH, spacing * exportScale / 4);
+        const sHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
+        const justifiedLayout = getSmartLayout(sImgs, 100, sHeightRelative, spacing / 4);
 
         for (let i = 0; i < sImgs.length; i++) {
           const imgData = sImgs[i];
           const layout = justifiedLayout[i];
+          if (!layout) continue;
+
           const cellX = outerPad + (layout.x / 100) * sWidth;
           const cellY = sTop + (layout.y / 100) * sHeight;
           const cellW = (layout.w / 100) * sWidth;
@@ -1421,4 +1421,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
