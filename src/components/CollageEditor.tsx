@@ -161,7 +161,7 @@ const generateThumbnail = (file: File): Promise<string> => {
   });
 };
 
-function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number, gapPercent: number): CellLayout[] {
+function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number, gapPixels: number): CellLayout[] {
   if (imgs.length === 0) return [];
   
   let numRows = 1;
@@ -170,7 +170,7 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
   if (imgs.length > 15) numRows = 4;
 
   const itemsPerRow = Math.ceil(imgs.length / numRows);
-  const rowHeight = (containerHeight - (gapPercent * (numRows + 1))) / numRows;
+  const rowHeight = (containerHeight - (gapPixels * (numRows + 1))) / numRows;
   
   let currentLayout: CellLayout[] = [];
 
@@ -189,10 +189,10 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
     });
     
     const totalAspect = rowAspects.reduce((a, b) => a + b, 0);
-    const availableW = containerWidth - (gapPercent * (rowSize + 1));
+    const availableW = containerWidth - (gapPixels * (rowSize + 1));
     
-    let currentX = gapPercent;
-    const y = gapPercent + r * (rowHeight + gapPercent);
+    let currentX = gapPixels;
+    const y = gapPixels + r * (rowHeight + gapPixels);
 
     for (let i = 0; i < rowSize; i++) {
       const itemIdx = rowStartIdx + i;
@@ -203,7 +203,7 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
         w: itemW,
         h: rowHeight
       };
-      currentX += itemW + gapPercent;
+      currentX += itemW + gapPixels;
     }
   }
 
@@ -540,15 +540,29 @@ export default function CollageEditor() {
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
     const pW = previewRef.current?.offsetWidth || 450;
-    const gapPercent = (spacing / pW) * 100;
 
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
       const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative, gapPercent);
+      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative, spacing);
     });
     return data;
   }, [images, sectionsLayout, aspectRatio.ratio, spacing, mounted]);
+
+  const handleImageDragStart = (e: React.DragEvent, id: string) => {
+    setDraggedImageId(id);
+  };
+
+  const handleImageDragOver = (e: React.DragEvent, id: string) => {
+    e.preventDefault();
+  };
+
+  const handleImageDrop = (e: React.DragEvent, sectionId: number) => {
+    e.preventDefault();
+    if (draggedImageId && editMode === 'move-image') {
+      finalizeMove(draggedImageId, sectionId);
+    }
+  };
 
   const finalizeMove = (id: string, targetSectionId: number) => {
     setImages(prev => {
@@ -743,7 +757,6 @@ export default function CollageEditor() {
 
       const usableW = canvas.width - (outerPad * 2);
       const usableH = canvas.height - (outerPad * 2);
-      const gapPercentageForSmartLayout = (spacing / previewW) * 100;
 
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
@@ -751,7 +764,7 @@ export default function CollageEditor() {
         const sTop = outerPad + (section.top / 100) * usableH;
         const sHeight = (section.height / 100) * usableH;
         const sHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-        const justifiedLayout = getSmartLayout(sImgs, 100, sHeightRelative, gapPercentageForSmartLayout);
+        const justifiedLayout = getSmartLayout(sImgs, 100, sHeightRelative, spacing);
         for (let i = 0; i < sImgs.length; i++) {
           const imgData = sImgs[i]; const layout = justifiedLayout[i]; if (!layout) continue;
           const cellX = outerPad + (layout.x / 100) * usableW;
@@ -911,7 +924,7 @@ export default function CollageEditor() {
           <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-card active:scale-95" onClick={() => setIsMenuOpen(!isMenuOpen)}><Settings2 className="h-6 w-6" /></Button>
           <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] shadow-2xl border-l border-border">
             <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex flex-col gap-3"><SheetTitle className="sr-only">Ajustes</SheetTitle><SheetDescription className="sr-only">Personalización</SheetDescription>
-               <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{isExporting ? "..." : "Exportar JPG"}</Button>
+               <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Download className="h-4 w-4" /><span className="hidden xs:inline">{t.exportJpg}</span></>}</Button>
             </SheetHeader>
             <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
             <div className="p-6 border-t bg-muted/50 flex justify-end"><Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-card animate-in zoom-in-95 duration-200" onClick={() => setIsMenuOpen(false)}><Settings2 className="h-6 w-6" /></Button></div>
@@ -932,7 +945,7 @@ export default function CollageEditor() {
           <div className="flex items-center gap-3"><div className="w-8 h-8 relative rounded-lg overflow-hidden border-2 bg-white dark:bg-slate-200 shadow-md"><Image src={logo} alt="Logo" fill className="object-contain" /></div><h1 className="text-xl font-headline font-black tracking-tighter text-primary uppercase hidden sm:block">{t.collageTitle}</h1></div>
         </div>
         <div className="flex items-center gap-2 sm:gap-4"><ThemeToggle /><LanguageSelector language={lang} setLanguage={setLang} />
-          <Button className="flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-4 sm:px-6 rounded-xl shadow-xl transition-all active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" /><span className="hidden xs:inline">{isExporting ? "..." : t.exportJpg}</span></Button>
+          <Button className="flex bg-primary hover:bg-primary/90 text-white font-black gap-2 h-9 px-4 sm:px-6 rounded-xl shadow-xl transition-all active:scale-95" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Download className="h-4 w-4" /><span className="hidden xs:inline">{t.exportJpg}</span></>}</Button>
         </div>
       </header>
       <main className="flex-1 flex overflow-hidden relative pb-20">
@@ -999,16 +1012,23 @@ export default function CollageEditor() {
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
         <DialogContent className="max-w-md w-[95vw] max-h-[90vh] rounded-[2rem] p-4 md:p-6 border-none shadow-[0_40px_100px_-15px_rgba(0,0,0,0.5)] z-[202] animate-in scale-in duration-300 flex flex-col bg-background">
           <DialogHeader className="space-y-1 shrink-0"><div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1 shadow-inner border border-primary/20"><LayoutGrid className="h-5 w-5 text-primary" /></div><DialogTitle className="text-lg md:text-xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle><DialogDescription className="sr-only">Configuración</DialogDescription></DialogHeader>
-          <div className="flex-1 overflow-y-auto py-2 space-y-4 pr-1"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Formato</Label><div className="grid grid-cols-3 gap-2">{ASPECT_RATIOS.map(item => (<Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 md:h-16 flex-col gap-1 rounded-xl shadow-md active:scale-95 border-2 p-1" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[7px] md:text-[8px] font-black uppercase text-center leading-tight">{t[item.label as keyof typeof t]}</span></Button>))}</div></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label><div className="flex items-center gap-2 bg-muted/60 p-2 rounded-xl justify-between shadow-inner border border-border/50"><span className="text-[9px] font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-75" /></div></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label><Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}><SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border shadow-inner"><SelectValue /></SelectTrigger><SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent></Select></div></div></div>
+          <div className="flex-1 overflow-y-auto py-2 space-y-4 pr-1"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Formato</Label><div className="grid grid-cols-3 gap-2">{ASPECT_RATIOS.map(item => (<Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 md:h-16 flex-col gap-1 rounded-xl shadow-md active:scale-95 border-2 p-1" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[7px] md:text-[8px] font-black uppercase text-center leading-tight">{t[item.label as keyof typeof t]}</span></Button>))}</div></div><div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label><div className="flex items-center gap-2 bg-muted/60 p-2 rounded-xl justify-between shadow-inner border border-border/50"><span className="text-[9px] font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-75" /></div></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label><Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
+          <SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border shadow-inner"><SelectValue /></SelectTrigger>
+          <SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
+        </Select></div></div></div>
           <DialogFooter className="shrink-0 pt-2"><Button className="w-full h-12 md:h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg shadow-primary/20 text-xs md:text-sm uppercase tracking-widest gap-2 active:scale-95" onClick={startProject}>Comenzar Diseño <Check className="h-4 w-4 md:h-5 md:w-5" /></Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <AlertDialog open={showExitConfirm} onOpenChange={setShowExitConfirm}>
         <AlertDialogContent className="rounded-[2.5rem] md:rounded-[3rem] border-none shadow-2xl p-6 md:p-10 animate-in fade-in duration-300 w-[95vw] max-w-md bg-background">
           <AlertDialogHeader className="space-y-4 md:space-y-6"><div className="w-16 h-16 md:w-24 md:h-24 bg-destructive/10 rounded-full flex items-center justify-center mx-auto shadow-inner border-2 border-destructive/20"><AlertTriangle className="h-8 w-8 md:h-12 md:w-12 text-destructive" /></div><div className="space-y-2 md:space-y-3 text-center"><AlertDialogTitle className="text-2xl md:text-3xl font-black uppercase tracking-tighter">¿Cerrar Editor?</AlertDialogTitle><AlertDialogDescription className="text-muted-foreground font-bold text-sm md:text-base leading-relaxed">Se perderá todo el progreso de tu diseño actual. ¿Estás seguro de que quieres volver al menú principal?</AlertDialogDescription></div></AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-row gap-2 md:gap-4 pt-6 md:pt-10"><AlertDialogCancel className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 border-2 shadow-md bg-background hover:bg-slate-50 transition-all">Continuar Diseñando</AlertDialogCancel><AlertDialogAction className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 bg-destructive hover:bg-destructive/90 text-white shadow-2xl transition-all active:scale-95" onClick={() => router.push('/')}>Sí, Salir y Borrar</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2 md:gap-4 pt-6 md:pt-10">
+            <AlertDialogCancel className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 border-2 shadow-md bg-background hover:bg-slate-50 transition-all">Continuar Diseñando</AlertDialogCancel>
+            <AlertDialogAction className="h-12 md:h-14 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[10px] md:text-xs sm:flex-1 bg-destructive hover:bg-destructive/90 text-white shadow-2xl transition-all active:scale-95" onClick={() => router.push('/')}>Sí, Salir y Borrar</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
   );
 }
+
