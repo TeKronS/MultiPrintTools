@@ -162,8 +162,8 @@ const generateThumbnail = (file: File): Promise<string> => {
 };
 
 /**
- * Algoritmo de distribución espacial libre corregido.
- * Trabaja en unidades físicas reales para evitar distorsiones.
+ * Algoritmo de distribución espacial libre jerárquico.
+ * Organiza las imágenes por su relación de aspecto real para maximizar área.
  */
 function getMosaicLayout(
   imgs: CollageImage[], 
@@ -174,61 +174,77 @@ function getMosaicLayout(
   if (imgs.length === 0) return [];
   const results: CellLayout[] = new Array(imgs.length);
   
+  function getEffectiveAR(idx: number) {
+    const img = imgs[idx];
+    return (img.aspectRatio * img.crop.width) / img.crop.height;
+  }
+
+  /**
+   * Calcula la relación de aspecto combinada de un grupo según su dirección de partición.
+   */
+  function getGroupAR(indices: number[], splitHorizontally: boolean): number {
+    if (indices.length === 1) return getEffectiveAR(indices[0]);
+    const arA = getEffectiveAR(indices[0]);
+    const arB = getGroupAR(indices.slice(1), !splitHorizontally);
+    return splitHorizontally ? (arA + arB) : (1 / ((1 / arA) + (1 / arB)));
+  }
+
   function recurse(rect: { x: number, y: number, w: number, h: number }, indices: number[]) {
     if (indices.length === 1) {
       const idx = indices[0];
-      const img = imgs[idx];
-      
-      // Proporción efectiva considerando el crop
-      const effectiveAR = (img.aspectRatio * img.crop.width) / img.crop.height;
-      
-      // Rectángulo interno descontando el espaciado
-      const s = spacing;
-      const innerRect = { 
-        x: rect.x + s/2, 
-        y: rect.y + s/2, 
-        w: Math.max(0.1, rect.w - s), 
-        h: Math.max(0.1, rect.h - s) 
-      };
-      
+      const ar = getEffectiveAR(idx);
       let finalW, finalH;
-      if (effectiveAR > innerRect.w / innerRect.h) {
-        finalW = innerRect.w;
-        finalH = innerRect.w / effectiveAR;
+      // Ajuste proporcional puro dentro del rectángulo asignado
+      if (ar > rect.w / rect.h) {
+        finalW = rect.w; finalH = rect.w / ar;
       } else {
-        finalH = innerRect.h;
-        finalW = innerRect.h * effectiveAR;
+        finalH = rect.h; finalW = rect.h * ar;
       }
-      
-      // Guardamos en porcentajes respecto a physW/physH para facilitar renderizado
+      // Centrado exacto
       results[idx] = {
-        x: ((innerRect.x + (innerRect.w - finalW) / 2) / physW) * 100,
-        y: ((innerRect.y + (innerRect.h - finalH) / 2) / physH) * 100,
+        x: ((rect.x + (rect.w - finalW) / 2) / physW) * 100,
+        y: ((rect.y + (rect.h - finalH) / 2) / physH) * 100,
         w: (finalW / physW) * 100,
         h: (finalH / physH) * 100
       };
       return;
     }
     
-    const mid = Math.ceil(indices.length / 2);
-    const leftGroup = indices.slice(0, mid);
-    const rightGroup = indices.slice(mid);
-    
-    // Decidimos corte comparando dimensiones físicas reales
+    // Decidimos dirección de corte basándonos en la forma del contenedor actual
     const isHorizontalSplit = rect.w > rect.h;
+    const blockA = [indices[0]]; // El protagonista
+    const blockB = indices.slice(1); // El resto
+    const arA = getEffectiveAR(blockA[0]);
+    const arB = getGroupAR(blockB, !isHorizontalSplit);
 
     if (isHorizontalSplit) {
-      const splitW = rect.w * (leftGroup.length / indices.length);
-      recurse({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, leftGroup);
-      recurse({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, rightGroup);
+      // Bloque A a la izquierda, Bloque B a la derecha
+      const ratioA = arA / (arA + arB);
+      const splitW = rect.w * ratioA;
+      recurse({ x: rect.x, y: rect.y, w: splitW - spacing / 2, h: rect.h }, blockA);
+      recurse({ x: rect.x + splitW + spacing / 2, y: rect.y, w: rect.w - splitW - spacing / 2, h: rect.h }, blockB);
     } else {
-      const splitH = rect.h * (leftGroup.length / indices.length);
-      recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, leftGroup);
-      recurse({ x: rect.x, y: rect.y + splitH, w: rect.w, h: rect.h - splitH }, rightGroup);
+      // Bloque A arriba, Bloque B abajo
+      const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
+      const splitH = rect.h * ratioA;
+      recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH - spacing / 2 }, blockA);
+      recurse({ x: rect.x, y: rect.y + splitH + spacing / 2, w: rect.w, h: rect.h - splitH - spacing / 2 }, blockB);
     }
   }
   
-  recurse({ x: 0, y: 0, w: physW, h: physH }, imgs.map((_, i) => i));
+  const allIndices = imgs.map((_, i) => i);
+  const initialSplitDirection = physW > physH;
+  const totalMosaicAR = getGroupAR(allIndices, initialSplitDirection);
+  
+  // Compactamos el mosaico completo al centro de la sección
+  let mW, mH;
+  if (totalMosaicAR > physW / physH) {
+    mW = physW; mH = physW / totalMosaicAR;
+  } else {
+    mH = physH; mW = physH * totalMosaicAR;
+  }
+  
+  recurse({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
   return results;
 }
 
@@ -405,17 +421,17 @@ function CropEditorContent({
           </div>
         </div>
 
-        <div className="w-full flex gap-2 shrink-0 px-4 pb-2">
-          <Button variant="outline" size="sm" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-sm" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
+        <div className="w-full flex gap-2 shrink-0 px-4 pb-2 justify-center">
+          <Button variant="outline" size="sm" className="h-8 rounded-xl font-black text-[9px] uppercase tracking-widest gap-2 shadow-sm px-4" onClick={() => setLocalCrop({ x: 0, y: 0, width: 100, height: 100 })}>
             <RotateCcw className="h-3.5 w-3.5" /> Restaurar
           </Button>
-          <Button variant="outline" size="sm" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10" onClick={onDelete}>
+          <Button variant="outline" size="sm" className="h-8 rounded-xl font-black text-[9px] uppercase tracking-widest gap-2 text-destructive hover:bg-destructive/10 px-4" onClick={onDelete}>
              <Trash2 className="h-3.5 w-3.5" /> Eliminar
           </Button>
         </div>
       </div>
       
-      <div className="p-3 md:p-4 border-t bg-background shrink-0 w-full">
+      <div className="p-3 border-t bg-background shrink-0 w-full">
          <Button className="w-full h-10 bg-primary hover:bg-primary/90 text-white font-black rounded-xl uppercase tracking-[0.1em] shadow-xl shadow-primary/20 active:scale-95 text-xs gap-2" onClick={() => onApply(localCrop)}>
             Aplicar Ajustes <Check className="h-4 w-4"/>
          </Button>
@@ -472,7 +488,6 @@ export default function CollageEditor() {
     const savedLang = localStorage.getItem('pref-lang') as Language;
     if (savedLang === 'en' || savedLang === 'es') setLang(savedLang);
     
-    // Limpieza de memoria al desmontar
     return () => {
       images.forEach(img => URL.revokeObjectURL(img.url));
     };
@@ -576,10 +591,9 @@ export default function CollageEditor() {
     const data: Record<number, CellLayout[]> = {};
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
-      // Unidades relativas: ancho 100, alto escalado por AR global
+      // Unidades físicas relativas
       const physW = 100;
       const physH = section.height / aspectRatio.ratio;
-      // Convertimos el spacing de px a unidades relativas (basado en diseño de 450px)
       const relativeSpacing = spacing * (100 / 450);
       
       data[section.id] = getMosaicLayout(sectionImages, physW, physH, relativeSpacing);
@@ -726,7 +740,7 @@ export default function CollageEditor() {
       const previewW = previewRef.current.offsetWidth || 450;
       const exportScale = baseW / previewW;
       
-      // Aplicamos fondo
+      // Fondo
       if (bgImageUrl) {
         const bgImg = new window.Image();
         bgImg.src = bgImageUrl;
@@ -735,17 +749,17 @@ export default function CollageEditor() {
           const pattern = ctx.createPattern(bgImg, 'repeat');
           if (pattern) { ctx.fillStyle = pattern; ctx.fillRect(0, 0, canvas.width, canvas.height); }
         } else {
-          const imgAspect = bgImg.width / bgImg.height;
-          const canvasAspect = canvas.width / canvas.height;
-          let drawW, drawH, dx, dy;
+          const imgAR = bgImg.width / bgImg.height;
+          const canvasAR = canvas.width / canvas.height;
+          let dW, dH, dx, dy;
           if (bgImageMode === 'cover') {
-            if (imgAspect > canvasAspect) { drawH = canvas.height; drawW = drawH * imgAspect; dx = (canvas.width - drawW) / 2; dy = 0; }
-            else { drawW = canvas.width; drawH = drawW / imgAspect; dx = 0; dy = (canvas.height - drawH) / 2; }
+            if (imgAR > canvasAR) { dH = canvas.height; dW = dH * imgAR; dx = (canvas.width - dW) / 2; dy = 0; }
+            else { dW = canvas.width; dH = dW / imgAR; dx = 0; dy = (canvas.height - dH) / 2; }
           } else {
-            if (imgAspect > canvasAspect) { drawW = canvas.width; drawH = drawW / imgAspect; dx = 0; dy = (canvas.height - drawH) / 2; }
-            else { drawH = canvas.height; drawW = drawH * imgAspect; dx = (canvas.width - drawW) / 2; dy = 0; }
+            if (imgAR > canvasAR) { dW = canvas.width; dH = dW / imgAR; dx = 0; dy = (canvas.height - dH) / 2; }
+            else { dH = canvas.height; dW = dH * imgAR; dx = (canvas.width - dW) / 2; dy = 0; }
           }
-          ctx.drawImage(bgImg, dx, dy, drawW, drawH);
+          ctx.drawImage(bgImg, dx, dy, dW, dH);
         }
       } else if (activeGradient !== 'none') {
         const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
@@ -792,7 +806,6 @@ export default function CollageEditor() {
         const secH = (section.height / 100) * usableH;
         const secY = outerPad + (section.top / 100) * usableH;
         const secX = outerPad;
-        
         const layoutData = sectionLayoutsData[section.id] || [];
 
         for (let i = 0; i < sImgs.length; i++) {
@@ -800,10 +813,10 @@ export default function CollageEditor() {
           const cell = layoutData[i]; 
           if (!cell) continue;
 
-          const drawX = secX + (cell.x / 100) * secW;
-          const drawY = secY + (cell.y / 100) * secH;
-          const drawW = (cell.w / 100) * secW;
-          const drawH = (cell.h / 100) * secH;
+          const dX = secX + (cell.x / 100) * secW;
+          const dY = secY + (cell.y / 100) * secH;
+          const dW = (cell.w / 100) * secW;
+          const dH = (cell.h / 100) * secH;
 
           const img = new window.Image(); 
           img.src = imgData.url; 
@@ -812,15 +825,15 @@ export default function CollageEditor() {
           ctx.save();
           if (borderRadius > 0) {
             const r = borderRadius * exportScale;
-            ctx.beginPath(); ctx.moveTo(drawX + r, drawY); ctx.lineTo(drawX + drawW - r, drawY); ctx.quadraticCurveTo(drawX + drawW, drawY, drawX + drawW, drawY + r); ctx.lineTo(drawX + drawW, drawY + drawH - r); ctx.quadraticCurveTo(drawX + drawW, drawY + drawH, drawX + drawW - r, drawY + drawH); ctx.lineTo(drawX + r, drawY + drawH); ctx.quadraticCurveTo(drawX, drawY + drawH, drawX, drawY + drawH - r); ctx.lineTo(drawX, drawY + r); ctx.quadraticCurveTo(drawX, drawY, drawX + r, drawY); ctx.closePath(); ctx.clip();
-          } else { ctx.beginPath(); ctx.rect(drawX, drawY, drawW, drawH); ctx.clip(); }
+            ctx.beginPath(); ctx.moveTo(dX + r, dY); ctx.lineTo(dX + dW - r, dY); ctx.quadraticCurveTo(dX + dW, dY, dX + dW, dY + r); ctx.lineTo(dX + dW, dY + dH - r); ctx.quadraticCurveTo(dX + dW, dY + dH, dX + dW - r, dY + dH); ctx.lineTo(dX + r, dY + dH); ctx.quadraticCurveTo(dX, dY + dH, dX, dY + dH - r); ctx.lineTo(dX, dY + r); ctx.quadraticCurveTo(dX, dY, dX + r, dY); ctx.closePath(); ctx.clip();
+          } else { ctx.beginPath(); ctx.rect(dX, dY, dW, dH); ctx.clip(); }
           
           const sx = (imgData.crop.x / 100) * img.width;
           const sy = (imgData.crop.y / 100) * img.height;
           const sw = (imgData.crop.width / 100) * img.width;
           const sh = (imgData.crop.height / 100) * img.height;
           
-          ctx.drawImage(img, sx, sy, sw, sh, drawX, drawY, drawW, drawH);
+          ctx.drawImage(img, sx, sy, sw, sh, dX, dY, dW, dH);
           ctx.restore();
         }
       }
@@ -1152,3 +1165,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
