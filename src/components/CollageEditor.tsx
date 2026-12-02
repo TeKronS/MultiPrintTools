@@ -49,7 +49,7 @@ import {
 import { 
   Sheet, 
   SheetContent, 
-  SheetHeader,
+  SheetHeader, 
   SheetTitle,
   SheetDescription
 } from "@/components/ui/sheet";
@@ -161,7 +161,7 @@ const generateThumbnail = (file: File): Promise<string> => {
   });
 };
 
-function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerHeight: number, gapPixels: number): CellLayout[] {
+function getSmartLayout(imgs: CollageImage[]): CellLayout[] {
   if (imgs.length === 0) return [];
   
   let numRows = 1;
@@ -170,7 +170,7 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
   if (imgs.length > 15) numRows = 4;
 
   const itemsPerRow = Math.ceil(imgs.length / numRows);
-  const rowHeight = (containerHeight - (gapPixels * (numRows + 1))) / numRows;
+  const rowHeight = 100 / numRows;
   
   let currentLayout: CellLayout[] = [];
 
@@ -183,27 +183,26 @@ function getSmartLayout(imgs: CollageImage[], containerWidth: number, containerH
 
     const rowImages = imgs.slice(rowStartIdx, rowEndIdx);
     const rowAspects = rowImages.map(img => {
-       const cw = img.crop.width;
-       const ch = img.crop.height;
-       return (cw / ch) * img.aspectRatio;
+       const cw = img.crop.width || 100;
+       const ch = img.crop.height || 100;
+       return (cw / ch) * (img.aspectRatio || 1);
     });
     
     const totalAspect = rowAspects.reduce((a, b) => a + b, 0);
-    const availableW = containerWidth - (gapPixels * (rowSize + 1));
     
-    let currentX = gapPixels;
-    const y = gapPixels + r * (rowHeight + gapPixels);
+    let currentX = 0;
+    const y = r * rowHeight;
 
     for (let i = 0; i < rowSize; i++) {
       const itemIdx = rowStartIdx + i;
-      const itemW = (rowAspects[i] / totalAspect) * availableW;
+      const itemW = (rowAspects[i] / totalAspect) * 100;
       currentLayout[itemIdx] = {
         x: currentX,
         y: y,
         w: itemW,
         h: rowHeight
       };
-      currentX += itemW + gapPixels;
+      currentX += itemW;
     }
   }
 
@@ -539,15 +538,12 @@ export default function CollageEditor() {
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
-    const pW = previewRef.current?.offsetWidth || 450;
-
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
-      const sectionHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-      data[section.id] = getSmartLayout(sectionImages, 100, sectionHeightRelative, spacing);
+      data[section.id] = getSmartLayout(sectionImages);
     });
     return data;
-  }, [images, sectionsLayout, aspectRatio.ratio, spacing, mounted]);
+  }, [images, sectionsLayout]);
 
   const handleImageDragStart = (e: React.DragEvent, id: string) => {
     setDraggedImageId(id);
@@ -763,21 +759,30 @@ export default function CollageEditor() {
         if (sImgs.length === 0) continue;
         const sTop = outerPad + (section.top / 100) * usableH;
         const sHeight = (section.height / 100) * usableH;
-        const sHeightRelative = (section.height / 100) * (100 / aspectRatio.ratio);
-        const justifiedLayout = getSmartLayout(sImgs, 100, sHeightRelative, spacing);
+        
+        const justifiedLayout = getSmartLayout(sImgs);
+        const cellGap = spacing * exportScale;
+
         for (let i = 0; i < sImgs.length; i++) {
-          const imgData = sImgs[i]; const layout = justifiedLayout[i]; if (!layout) continue;
-          const cellX = outerPad + (layout.x / 100) * usableW;
-          const cellY = sTop + (layout.y / 100) * sHeight;
-          const cellW = (layout.w / 100) * usableW;
-          const cellH = (layout.h / 100) * sHeight;
-          const img = new window.Image(); img.src = imgData.url;
+          const imgData = sImgs[i]; 
+          const layout = justifiedLayout[i]; 
+          if (!layout) continue;
+
+          const cellX = outerPad + (layout.x / 100) * usableW + (cellGap / 2);
+          const cellY = sTop + (layout.y / 100) * sHeight + (cellGap / 2);
+          const cellW = (layout.w / 100) * usableW - cellGap;
+          const cellH = (layout.h / 100) * sHeight - cellGap;
+
+          const img = new window.Image(); 
+          img.src = imgData.url;
           await new Promise(r => img.onload = r);
+          
           ctx.save();
           if (borderRadius > 0) {
             const r = borderRadius * exportScale;
             ctx.beginPath(); ctx.moveTo(cellX + r, cellY); ctx.lineTo(cellX + cellW - r, cellY); ctx.quadraticCurveTo(cellX + cellW, cellY, cellX + cellW, cellY + r); ctx.lineTo(cellX + cellW, cellY + cellH - r); ctx.quadraticCurveTo(cellX + cellW, cellY + cellH, cellX + cellW - r, cellY + cellH); ctx.lineTo(cellX + r, cellY + cellH); ctx.quadraticCurveTo(cellX, cellY + cellH, cellX, cellY + cellH - r); ctx.lineTo(cellX, cellY + r); ctx.quadraticCurveTo(cellX, cellY, cellX + r, cellY); ctx.closePath(); ctx.clip();
           } else { ctx.beginPath(); ctx.rect(cellX, cellY, cellW, cellH); ctx.clip(); }
+          
           const sx = (imgData.crop.x / 100) * img.width;
           const sy = (imgData.crop.y / 100) * img.height;
           const sw = (imgData.crop.width / 100) * img.width;
@@ -980,7 +985,7 @@ export default function CollageEditor() {
                             {sImgs.map((img, i) => {
                               const layout = justifiedLayout[i]; if (!layout) return null;
                               return (
-                                <div key={img.id} data-sticker-id={img.id} draggable={editMode === 'move-image'} onDragStart={(e) => handleImageDragStart(e, img.id)} onDragOver={(e) => handleImageDragOver(e, img.id)} onDragEnd={handleGlobalMouseUp} onContextMenu={(e) => e.preventDefault()} className={cn("absolute overflow-hidden group/img select-none transition-all duration-300", editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20", editMode === 'move-image' && "cursor-move hover:z-30 touch-none", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] shadow-2xl z-50", dragOverImageId === img.id && "z-40")} style={{ left: `${layout.x}%`, top: `${layout.y}%`, width: `${layout.w}%`, height: `${layout.h}%` }} onClick={(e) => { if (editMode === 'adjust') { e.stopPropagation(); setAdjustingImageId(img.id); } }}>
+                                <div key={img.id} data-sticker-id={img.id} draggable={editMode === 'move-image'} onDragStart={(e) => handleImageDragStart(e, img.id)} onDragOver={(e) => handleImageDragOver(e, img.id)} onDragEnd={handleGlobalMouseUp} onContextMenu={(e) => e.preventDefault()} className={cn("absolute overflow-hidden group/img select-none transition-all duration-300", editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20", editMode === 'move-image' && "cursor-move hover:z-30 touch-none", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] shadow-2xl z-50", dragOverImageId === img.id && "z-40")} style={{ left: `${layout.x}%`, top: `${layout.y}%`, width: `${layout.w}%`, height: `${layout.h}%`, padding: `${spacing / 2}px` }} onClick={(e) => { if (editMode === 'adjust') { e.stopPropagation(); setAdjustingImageId(img.id); } }}>
                                   <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
                                     <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ objectFit: 'cover', width: `${(100 / img.crop.width) * 100}%`, aspectRatio: `${img.aspectRatio}`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} draggable={false} onContextMenu={(e) => e.preventDefault()} />
                                     {editMode === 'move-image' && draggedImageId !== img.id && <div className="absolute inset-0 bg-primary/0 hover:bg-primary/10 transition-colors pointer-events-none border-2 border-transparent group-hover/img:border-primary/40 flex items-center justify-center"><Pencil className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow-md" /></div>}
@@ -1001,7 +1006,7 @@ export default function CollageEditor() {
             </div>
           </div>
         </div>
-        <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.1)] z-20"><div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div><div className="p-6 border-t bg-muted/50"><Button className="w-full h-14 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95 text-xs uppercase tracking-widest" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}EXPORTAR JPG</Button></div></aside>
+        <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.1)] z-20"><div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div><div className="p-6 border-t bg-muted/50"><Button className="w-full h-14 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95 text-xs uppercase tracking-widest" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Download className="h-4 w-4" /> EXPORTAR JPG</>}</Button></div></aside>
         {!showConfig && !adjustingImageId && renderModeToolbar()}
       </main>
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
@@ -1031,4 +1036,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
