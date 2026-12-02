@@ -161,10 +161,6 @@ const generateThumbnail = (file: File): Promise<string> => {
   });
 };
 
-/**
- * Algoritmo de distribución espacial libre jerárquico.
- * Organiza las imágenes por su relación de aspecto real para maximizar área.
- */
 function getMosaicLayout(
   imgs: CollageImage[], 
   physW: number, 
@@ -176,12 +172,9 @@ function getMosaicLayout(
   
   function getEffectiveAR(idx: number) {
     const img = imgs[idx];
-    return (img.aspectRatio * img.crop.width) / img.crop.height;
+    return (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100);
   }
 
-  /**
-   * Calcula la relación de aspecto combinada de un grupo según su dirección de partición.
-   */
   function getGroupAR(indices: number[], splitHorizontally: boolean): number {
     if (indices.length === 1) return getEffectiveAR(indices[0]);
     const arA = getEffectiveAR(indices[0]);
@@ -193,50 +186,55 @@ function getMosaicLayout(
     if (indices.length === 1) {
       const idx = indices[0];
       const ar = getEffectiveAR(idx);
+      const usableW = Math.max(1, rect.w);
+      const usableH = Math.max(1, rect.h);
       let finalW, finalH;
-      // Ajuste proporcional puro dentro del rectángulo asignado
-      if (ar > rect.w / rect.h) {
-        finalW = rect.w; finalH = rect.w / ar;
+      
+      if (ar > usableW / usableH) {
+        finalW = usableW; finalH = usableW / ar;
       } else {
-        finalH = rect.h; finalW = rect.h * ar;
+        finalH = usableH; finalW = usableH * ar;
       }
-      // Centrado exacto
+      
       results[idx] = {
-        x: ((rect.x + (rect.w - finalW) / 2) / physW) * 100,
-        y: ((rect.y + (rect.h - finalH) / 2) / physH) * 100,
-        w: (finalW / physW) * 100,
-        h: (finalH / physH) * 100
+        x: ((rect.x + (usableW - finalW) / 2) / 100) * 100, // Normalized to full section width
+        y: ((rect.y + (usableH - finalH) / 2) / (usableH > 0 ? usableH / (results[idx]?.h || 1) : 1)) * 100, 
+        w: (finalW / 100) * 100, 
+        h: (finalH / 100) * 100
+      };
+      
+      // Temporary storage for normalization
+      results[idx] = {
+        x: rect.x + (usableW - finalW) / 2,
+        y: rect.y + (usableH - finalH) / 2,
+        w: finalW,
+        h: finalH
       };
       return;
     }
     
-    // Decidimos dirección de corte basándonos en la forma del contenedor actual
     const isHorizontalSplit = rect.w > rect.h;
-    const blockA = [indices[0]]; // El protagonista
-    const blockB = indices.slice(1); // El resto
+    const blockA = [indices[0]];
+    const blockB = indices.slice(1);
     const arA = getEffectiveAR(blockA[0]);
     const arB = getGroupAR(blockB, !isHorizontalSplit);
 
     if (isHorizontalSplit) {
-      // Bloque A a la izquierda, Bloque B a la derecha
       const ratioA = arA / (arA + arB);
       const splitW = rect.w * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: splitW - spacing / 2, h: rect.h }, blockA);
-      recurse({ x: rect.x + splitW + spacing / 2, y: rect.y, w: rect.w - splitW - spacing / 2, h: rect.h }, blockB);
+      recurse({ x: rect.x, y: rect.y, w: Math.max(1, splitW - spacing / 2), h: rect.h }, blockA);
+      recurse({ x: rect.x + splitW + spacing / 2, y: rect.y, w: Math.max(1, rect.w - splitW - spacing / 2), h: rect.h }, blockB);
     } else {
-      // Bloque A arriba, Bloque B abajo
       const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
       const splitH = rect.h * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH - spacing / 2 }, blockA);
-      recurse({ x: rect.x, y: rect.y + splitH + spacing / 2, w: rect.w, h: rect.h - splitH - spacing / 2 }, blockB);
+      recurse({ x: rect.x, y: rect.y, w: rect.w, h: Math.max(1, splitH - spacing / 2) }, blockA);
+      recurse({ x: rect.x, y: rect.y + splitH + spacing / 2, w: rect.w, h: Math.max(1, rect.h - splitH - spacing / 2) }, blockB);
     }
   }
   
   const allIndices = imgs.map((_, i) => i);
-  const initialSplitDirection = physW > physH;
-  const totalMosaicAR = getGroupAR(allIndices, initialSplitDirection);
+  const totalMosaicAR = getGroupAR(allIndices, physW > physH);
   
-  // Compactamos el mosaico completo al centro de la sección
   let mW, mH;
   if (totalMosaicAR > physW / physH) {
     mW = physW; mH = physW / totalMosaicAR;
@@ -245,7 +243,14 @@ function getMosaicLayout(
   }
   
   recurse({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
-  return results;
+
+  // Normalization to [0, 100] percentages relative to the physical container passed
+  return results.map(r => ({
+    x: Math.max(0, Math.min(100, (r.x / physW) * 100)),
+    y: Math.max(0, Math.min(100, (r.y / physH) * 100)),
+    w: Math.max(0.1, Math.min(100, (r.w / physW) * 100)),
+    h: Math.max(0.1, Math.min(100, (r.h / physH) * 100))
+  }));
 }
 
 function CropEditorContent({ 
@@ -343,7 +348,7 @@ function CropEditorContent({
         <div className="flex items-center gap-2">
           <Crop className="h-4 w-4"/> 
           <DialogTitle className="text-xs font-black uppercase tracking-tighter">Recorte de Imagen</DialogTitle>
-          <DialogDescription className="sr-only">Recorta y encuadra la fotografía seleccionada</DialogDescription>
+          <DialogDescription className="sr-only">Ajusta el encuadre</DialogDescription>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8 text-white hover:bg-white/20 rounded-full" onClick={onCancel}>
           <X className="h-4 w-4" />
@@ -480,8 +485,6 @@ export default function CollageEditor() {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
   const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
-  const [dragOverImageId, setDragOverImageId] = useState<string | null>(null);
-  const [dropPosition, setDropPosition] = useState<'left' | 'right' | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -489,7 +492,9 @@ export default function CollageEditor() {
     if (savedLang === 'en' || savedLang === 'es') setLang(savedLang);
     
     return () => {
-      images.forEach(img => URL.revokeObjectURL(img.url));
+      images.forEach(img => {
+        if (img.url) URL.revokeObjectURL(img.url);
+      });
     };
   }, []);
 
@@ -559,7 +564,7 @@ export default function CollageEditor() {
   const removeImage = (id: string) => {
     setImages(prev => {
       const img = prev.find(i => i.id === id);
-      if (img) URL.revokeObjectURL(img.url);
+      if (img && img.url) URL.revokeObjectURL(img.url);
       return prev.filter(i => i.id !== id);
     });
   };
@@ -589,24 +594,26 @@ export default function CollageEditor() {
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
+    const previewW = 450;
+    const unitScale = 100 / previewW;
+    const relSpacing = spacing * unitScale;
+    const relOuterPadding = outerPadding * unitScale;
+
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
-      // Unidades físicas relativas
-      const physW = 100;
-      const physH = section.height / aspectRatio.ratio;
-      const relativeSpacing = spacing * (100 / 450);
+      if (sectionImages.length === 0) return;
+
+      // Available space after discounting outerPadding
+      const physW = 100 - (relOuterPadding * 2);
+      const physH = (section.height / aspectRatio.ratio) - (relOuterPadding * 2);
       
-      data[section.id] = getMosaicLayout(sectionImages, physW, physH, relativeSpacing);
+      data[section.id] = getMosaicLayout(sectionImages, physW, physH, relSpacing);
     });
     return data;
-  }, [images, sectionsLayout, aspectRatio.ratio, spacing]);
+  }, [images, sectionsLayout, aspectRatio.ratio, spacing, outerPadding]);
 
   const handleImageDragStart = (e: React.DragEvent, id: string) => {
     setDraggedImageId(id);
-  };
-
-  const handleImageDragOver = (e: React.DragEvent, id: string) => {
-    e.preventDefault();
   };
 
   const handleImageDrop = (e: React.DragEvent, sectionId: number) => {
@@ -621,29 +628,16 @@ export default function CollageEditor() {
       const draggedImg = prev.find(img => img.id === id);
       if (!draggedImg) return prev;
       let newImages = prev.filter(img => img.id !== id);
-      if (dragOverImageId) {
-        const targetIdx = newImages.findIndex(img => img.id === dragOverImageId);
-        const insertionIdx = dropPosition === 'left' ? targetIdx : targetIdx + 1;
-        const updatedImg = { ...draggedImg, sectionId: targetSectionId };
-        newImages.splice(insertionIdx, 0, updatedImg);
-        return newImages.map((img, i) => ({ ...img, order: i }));
-      } else {
-        return [...newImages, { ...draggedImg, sectionId: targetSectionId, order: Date.now() }];
-      }
+      return [...newImages, { ...draggedImg, sectionId: targetSectionId, order: Date.now() }];
     });
   };
 
   const handleGlobalMouseUp = useCallback(() => {
-    if (draggedImageId && editMode === 'move-image') {
-      finalizeMove(draggedImageId, activeSection);
-    }
     setIsDraggingSplitter(null);
     setIsDraggingHeaderColSplitter(null);
     setIsDraggingHeaderHeightSplitter(false);
     setDraggedImageId(null);
-    setDragOverImageId(null);
-    setDropPosition(null);
-  }, [draggedImageId, editMode, activeSection, dragOverImageId, dropPosition]);
+  }, []);
 
   const handleGlobalMove = useCallback((clientX: number, clientY: number) => {
     if (!previewRef.current || editMode !== 'move-section') return;
@@ -740,7 +734,7 @@ export default function CollageEditor() {
       const previewW = previewRef.current.offsetWidth || 450;
       const exportScale = baseW / previewW;
       
-      // Fondo
+      // Background
       if (bgImageUrl) {
         const bgImg = new window.Image();
         bgImg.src = bgImageUrl;
@@ -771,32 +765,31 @@ export default function CollageEditor() {
       } else { ctx.fillStyle = bgColor; ctx.fillRect(0, 0, canvas.width, canvas.height); }
 
       const outerPad = outerPadding * exportScale;
+      const usableW = canvas.width - (outerPad * 2);
+      const usableH = canvas.height - (outerPad * 2);
 
       if (hasHeader) {
-        const hHeight = (headerHeight / 100) * canvas.height;
-        let currentX = 0;
+        const hHeight = (headerHeight / 100) * usableH;
+        let currentX = outerPad;
         for (const col of headerColumns) {
-          const colW = (col.weight / 100) * canvas.width;
-          const drawX = col.align === 'left' ? currentX + (20 * exportScale) : col.align === 'right' ? currentX + colW - (20 * exportScale) : currentX + (colW / 2);
+          const colW = (col.weight / 100) * usableW;
+          const drawX = col.align === 'left' ? currentX + (10 * exportScale) : col.align === 'right' ? currentX + colW - (10 * exportScale) : currentX + (colW / 2);
           if (col.type === 'text' && col.content) {
             ctx.fillStyle = (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'white' : 'black';
             ctx.font = `bold ${14 * exportScale}px sans-serif`;
             ctx.textAlign = col.align; ctx.textBaseline = 'middle';
-            ctx.fillText(col.content.toUpperCase(), drawX, hHeight / 2);
+            ctx.fillText(col.content.toUpperCase(), drawX, outerPad + (hHeight / 2));
           } else if (col.type === 'image' && col.content) {
             const hImg = new window.Image(); hImg.src = col.content;
             await new Promise(r => hImg.onload = r);
-            const maxH = hHeight * 0.7; const aspect = hImg.width / hImg.height;
+            const maxH = hHeight * 0.8; const aspect = hImg.width / hImg.height;
             const drawH = Math.min(maxH, colW / aspect); const drawW = drawH * aspect;
-            const imgX = col.align === 'left' ? currentX + (20 * exportScale) : col.align === 'right' ? currentX + colW - (20 * exportScale) - drawW : currentX + (colW / 2) - (drawW / 2);
-            ctx.drawImage(hImg, imgX, (hHeight - drawH) / 2, drawW, drawH);
+            const imgX = col.align === 'left' ? currentX + (10 * exportScale) : col.align === 'right' ? currentX + colW - (10 * exportScale) - drawW : currentX + (colW / 2) - (drawW / 2);
+            ctx.drawImage(hImg, imgX, outerPad + (hHeight - drawH) / 2, drawW, drawH);
           }
           currentX += colW;
         }
       }
-
-      const usableW = canvas.width - (outerPad * 2);
-      const usableH = canvas.height - (outerPad * 2);
 
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
@@ -1046,12 +1039,11 @@ export default function CollageEditor() {
                             {sImgs.map((img, i) => {
                               const cell = layoutData[i]; if (!cell) return null;
                               return (
-                                <div key={img.id} data-sticker-id={img.id} draggable={editMode === 'move-image'} onDragStart={(e) => handleImageDragStart(e, img.id)} onDragOver={(e) => handleImageDragOver(e, img.id)} onDragEnd={handleGlobalMouseUp} onContextMenu={(e) => e.preventDefault()} className={cn("absolute overflow-hidden group/img select-none transition-all duration-300", editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20", editMode === 'move-image' && "cursor-move hover:z-30 touch-none", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] shadow-2xl z-50", dragOverImageId === img.id && "z-40")} style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }} onClick={(e) => { if (editMode === 'adjust') { e.stopPropagation(); setAdjustingImageId(img.id); } }}>
+                                <div key={img.id} draggable={editMode === 'move-image'} onDragStart={(e) => handleImageDragStart(e, img.id)} onDragEnd={handleGlobalMouseUp} onContextMenu={(e) => e.preventDefault()} className={cn("absolute overflow-hidden group/img select-none transition-all duration-300", editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20", editMode === 'move-image' && "cursor-move hover:z-30 touch-none", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] shadow-2xl z-50")} style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }} onClick={(e) => { if (editMode === 'adjust') { e.stopPropagation(); setAdjustingImageId(img.id); } }}>
                                   <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
                                     <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / img.crop.width) * 100}%`, height: `${(100 / img.crop.height) * 100}%`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} draggable={false} onContextMenu={(e) => e.preventDefault()} />
                                     {editMode === 'move-image' && draggedImageId !== img.id && <div className="absolute inset-0 bg-primary/0 hover:bg-primary/10 transition-colors pointer-events-none border-2 border-transparent group-hover/img:border-primary/40 flex items-center justify-center"><Pencil className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow-md" /></div>}
                                   </div>
-                                  {dragOverImageId === img.id && dropPosition && <div className={cn("absolute top-0 bottom-0 w-1.5 bg-primary shadow-[0_0_15px_rgba(22,101,52,0.8)] z-50 animate-pulse rounded-full", dropPosition === 'left' ? "left-0" : "right-0")} />}
                                 </div>
                               );
                             })}
@@ -1165,4 +1157,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
