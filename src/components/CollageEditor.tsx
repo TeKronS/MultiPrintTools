@@ -175,26 +175,25 @@ function getMosaicLayout(
     return (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100);
   }
 
-  function getGroupAR(indices: number[], splitHorizontally: boolean): number {
+  function getGroupAR(indices: number[], isHorizontal: boolean): number {
     if (indices.length === 1) return getEffectiveAR(indices[0]);
     
-    // Partición jerárquica: 1 protagonista vs el resto para 3 fotos, o mitad/mitad para el resto
-    const mid = indices.length === 3 ? 1 : Math.ceil(indices.length / 2);
+    const mid = 1; // Protagonista es el primero
     const groupA = indices.slice(0, mid);
     const groupB = indices.slice(mid);
     
-    const arA = getGroupAR(groupA, !splitHorizontally);
-    const arB = getGroupAR(groupB, !splitHorizontally);
+    const arA = getGroupAR(groupA, !isHorizontal);
+    const arB = getGroupAR(groupB, !isHorizontal);
     
-    return splitHorizontally ? (arA + arB) : (1 / ((1 / arA) + (1 / arB)));
+    return isHorizontal ? (arA + arB) : (1 / ((1 / arA) + (1 / arB)));
   }
 
-  function recurse(rect: { x: number, y: number, w: number, h: number }, indices: number[]) {
+  function solve(rect: { x: number, y: number, w: number, h: number }, indices: number[]) {
     if (indices.length === 1) {
       const idx = indices[0];
       const ar = getEffectiveAR(idx);
       
-      // Aplicamos el espaciado como un margen interno de seguridad
+      // Caja útil real descontando el espaciado
       const usableW = Math.max(0.1, rect.w - spacing);
       const usableH = Math.max(0.1, rect.h - spacing);
       
@@ -216,8 +215,8 @@ function getMosaicLayout(
       return;
     }
     
-    const isHorizontalSplit = rect.w > rect.h;
-    const mid = indices.length === 3 ? 1 : Math.ceil(indices.length / 2);
+    const isHorizontalSplit = rect.w >= rect.h;
+    const mid = 1;
     const groupA = indices.slice(0, mid);
     const groupB = indices.slice(mid);
     
@@ -227,21 +226,28 @@ function getMosaicLayout(
     if (isHorizontalSplit) {
       const ratioA = arA / (arA + arB);
       const splitW = rect.w * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, groupA);
-      recurse({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, groupB);
+      solve({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, groupA);
+      solve({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, groupB);
     } else {
       const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
       const splitH = rect.h * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, groupA);
-      recurse({ x: rect.x + splitH, y: rect.y, w: rect.w, h: rect.h - splitH }, groupB);
+      solve({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, groupA);
+      solve({ x: rect.x, y: rect.y + splitH, w: rect.w, h: rect.h - splitH }, groupB);
     }
   }
   
   const allIndices = imgs.map((_, i) => i);
-  const totalMosaicAR = getGroupAR(allIndices, physW > physH);
+  // Intentamos ambos cortes para ver cuál aprovecha mejor el área (escala mayor)
+  const arH = getGroupAR(allIndices, true);
+  const arV = getGroupAR(allIndices, false);
+  
+  // Elegimos la orientación que mejor encaje en el aspecto de la sección
+  const sectionAR = physW / physH;
+  const useHorizontal = Math.abs(arH - sectionAR) < Math.abs(arV - sectionAR);
+  const totalMosaicAR = useHorizontal ? arH : arV;
   
   let mW, mH;
-  if (totalMosaicAR > physW / physH) {
+  if (totalMosaicAR > sectionAR) {
     mW = physW;
     mH = physW / totalMosaicAR;
   } else {
@@ -249,15 +255,16 @@ function getMosaicLayout(
     mW = physH * totalMosaicAR;
   }
   
-  recurse({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
+  solve({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
 
-  // Normalización final a porcentajes estrictos [0, 100]
-  return results.map(r => ({
-    x: Math.max(0, Math.min(100, ((r.x) / physW) * 100)),
-    y: Math.max(0, Math.min(100, ((r.y) / physH) * 100)),
-    w: Math.max(0.1, Math.min(100, (r.w / physW) * 100)),
-    h: Math.max(0.1, Math.min(100, (r.h / physH) * 100))
-  }));
+  // Normalización final y escala de seguridad para que nada roce los bordes
+  return results.map(r => {
+    const x = Math.max(0, Math.min(100, (r.x / physW) * 100));
+    const y = Math.max(0, Math.min(100, (r.y / physH) * 100));
+    const w = Math.max(0.1, Math.min(100 - x, (r.w / physW) * 100));
+    const h = Math.max(0.1, Math.min(100 - y, (r.h / physH) * 100));
+    return { x, y, w, h };
+  });
 }
 
 function CropEditorContent({ 
@@ -354,7 +361,7 @@ function CropEditorContent({
       <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-12">
         <div className="flex items-center gap-2">
           <Crop className="h-4 w-4"/> 
-          <DialogTitle className="text-xs font-black uppercase tracking-tighter">Recorte de Imagen</DialogTitle>
+          <DialogTitle className="text-xs font-black uppercase tracking-tighter">Recorte Proporcional</DialogTitle>
           <DialogDescription className="sr-only">Ajusta el encuadre</DialogDescription>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8 text-white hover:bg-white/20 rounded-full" onClick={onCancel}>
@@ -585,10 +592,8 @@ export default function CollageEditor() {
     const baseTop = hasHeader ? headerHeight : 0;
     const availableTotalH = 100 - baseTop;
     
-    const previewW = 450;
-    const unitScale = 100 / previewW;
-    const relSpacing = spacing * unitScale;
-    
+    // Normalización de espaciado proporcional
+    const relSpacing = spacing * 0.1;
     const numGaps = numSections - 1;
     const totalGapsH = Math.max(0, numGaps * relSpacing);
     const availableForSectionsH = Math.max(1, availableTotalH - totalGapsH);
@@ -607,18 +612,18 @@ export default function CollageEditor() {
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
-    const previewW = 450;
-    const unitScale = 100 / previewW;
+    const unitScale = 0.5; // Factor de escala para el spacing en el algoritmo
     const relSpacing = spacing * unitScale;
     const relOuterPadding = outerPadding * unitScale;
 
     const canvasPhysW = 100;
     const canvasPhysH = 100 / aspectRatio.ratio;
     
-    const usableCanvasW = canvasPhysW - relOuterPadding * 2;
-    const usableCanvasH = canvasPhysH - relOuterPadding * 2;
-    const headerPhysH = (hasHeader ? headerHeight / 100 : 0) * (canvasPhysH - relOuterPadding * 2);
+    const usableCanvasW = Math.max(1, canvasPhysW - relOuterPadding * 2);
+    const usableCanvasH = Math.max(1, canvasPhysH - relOuterPadding * 2);
     
+    const baseTop = hasHeader ? headerHeight : 0;
+    const headerPhysH = (baseTop / 100) * usableCanvasH;
     const numGaps = numSections - 1;
     const totalGapsPhysH = Math.max(0, numGaps * relSpacing);
     const usableSectionsPhysH = Math.max(1, (usableCanvasH - headerPhysH) - totalGapsPhysH);
@@ -800,7 +805,7 @@ export default function CollageEditor() {
           const drawX = col.align === 'left' ? currentX + (10 * exportScale) : col.align === 'right' ? currentX + colW - (10 * exportScale) : currentX + (colW / 2);
           if (col.type === 'text' && col.content) {
             ctx.fillStyle = (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'white' : 'black';
-            ctx.font = `bold ${14 * exportScale}px sans-serif`;
+            ctx.font = `bold ${24 * exportScale}px sans-serif`;
             ctx.textAlign = col.align; ctx.textBaseline = 'middle';
             ctx.fillText(col.content.toUpperCase(), drawX, outerPad + (hHeight / 2));
           } else if (col.type === 'image' && col.content) {
@@ -1183,4 +1188,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
