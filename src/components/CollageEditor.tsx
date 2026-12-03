@@ -58,8 +58,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
-  DialogFooter
+  DialogDescription
 } from "@/components/ui/dialog";
 import { 
   AlertDialog,
@@ -168,7 +167,7 @@ function getMosaicLayout(
   spacing: number
 ): CellLayout[] {
   if (imgs.length === 0) return [];
-  const results: CellLayout[] = new Array(imgs.length);
+  const results: { x: number; y: number; w: number; h: number }[] = new Array(imgs.length);
   
   function getEffectiveAR(idx: number) {
     const img = imgs[idx];
@@ -186,8 +185,8 @@ function getMosaicLayout(
     if (indices.length === 1) {
       const idx = indices[0];
       const ar = getEffectiveAR(idx);
-      const usableW = Math.max(1, rect.w);
-      const usableH = Math.max(1, rect.h);
+      const usableW = Math.max(0.1, rect.w - spacing);
+      const usableH = Math.max(0.1, rect.h - spacing);
       let finalW, finalH;
       
       if (ar > usableW / usableH) {
@@ -197,16 +196,8 @@ function getMosaicLayout(
       }
       
       results[idx] = {
-        x: ((rect.x + (usableW - finalW) / 2) / 100) * 100, // Normalized to full section width
-        y: ((rect.y + (usableH - finalH) / 2) / (usableH > 0 ? usableH / (results[idx]?.h || 1) : 1)) * 100, 
-        w: (finalW / 100) * 100, 
-        h: (finalH / 100) * 100
-      };
-      
-      // Temporary storage for normalization
-      results[idx] = {
-        x: rect.x + (usableW - finalW) / 2,
-        y: rect.y + (usableH - finalH) / 2,
+        x: rect.x + (rect.w - finalW) / 2,
+        y: rect.y + (rect.h - finalH) / 2,
         w: finalW,
         h: finalH
       };
@@ -222,13 +213,13 @@ function getMosaicLayout(
     if (isHorizontalSplit) {
       const ratioA = arA / (arA + arB);
       const splitW = rect.w * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: Math.max(1, splitW - spacing / 2), h: rect.h }, blockA);
-      recurse({ x: rect.x + splitW + spacing / 2, y: rect.y, w: Math.max(1, rect.w - splitW - spacing / 2), h: rect.h }, blockB);
+      recurse({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, blockA);
+      recurse({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, blockB);
     } else {
       const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
       const splitH = rect.h * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: rect.w, h: Math.max(1, splitH - spacing / 2) }, blockA);
-      recurse({ x: rect.x, y: rect.y + splitH + spacing / 2, w: rect.w, h: Math.max(1, rect.h - splitH - spacing / 2) }, blockB);
+      recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, blockA);
+      recurse({ x: rect.x, y: rect.y + splitH, w: rect.w, h: rect.h - splitH }, blockB);
     }
   }
   
@@ -244,12 +235,23 @@ function getMosaicLayout(
   
   recurse({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
 
-  // Normalization to [0, 100] percentages relative to the physical container passed
+  // Normalization with fit and center within section
+  const minX = Math.min(...results.map(r => r.x));
+  const minY = Math.min(...results.map(r => r.y));
+  const maxX = Math.max(...results.map(r => r.x + r.w));
+  const maxY = Math.max(...results.map(r => r.y + r.h));
+  const actualW = maxX - minX;
+  const actualH = maxY - minY;
+  
+  const scale = Math.min(1, physW / actualW, physH / actualH);
+  const offsetX = (physW - actualW * scale) / 2 - minX * scale;
+  const offsetY = (physH - actualH * scale) / 2 - minY * scale;
+
   return results.map(r => ({
-    x: Math.max(0, Math.min(100, (r.x / physW) * 100)),
-    y: Math.max(0, Math.min(100, (r.y / physH) * 100)),
-    w: Math.max(0.1, Math.min(100, (r.w / physW) * 100)),
-    h: Math.max(0.1, Math.min(100, (r.h / physH) * 100))
+    x: Math.max(0, Math.min(100, ((r.x * scale + offsetX) / physW) * 100)),
+    y: Math.max(0, Math.min(100, ((r.y * scale + offsetY) / physH) * 100)),
+    w: Math.max(0.1, Math.min(100, ((r.w * scale) / physW) * 100)),
+    h: Math.max(0.1, Math.min(100, ((r.h * scale) / physH) * 100))
   }));
 }
 
@@ -576,21 +578,28 @@ export default function CollageEditor() {
   const sectionsLayout = useMemo(() => {
     const layout = [];
     const baseTop = hasHeader ? headerHeight : 0;
-    const availableH = 100 - baseTop;
-    if (numSections === 1) {
-      layout.push({ id: 1, top: baseTop, height: availableH });
-    } else {
-      let currentTop = baseTop;
-      const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
-      for (let i = 0; i < numSections; i++) {
-        const share = sectionSplits[i] || 50;
-        const hPercent = (share / totalShares) * availableH;
-        layout.push({ id: i + 1, top: currentTop, height: hPercent });
-        currentTop += hPercent;
-      }
+    const availableTotalH = 100 - baseTop;
+    
+    // Scale spacing into relative vertical percentage
+    const previewW = 450;
+    const unitScale = 100 / previewW;
+    const relSpacing = spacing * unitScale;
+    
+    const numGaps = numSections - 1;
+    const totalGapsH = Math.max(0, numGaps * relSpacing);
+    const availableForSectionsH = Math.max(1, availableTotalH - totalGapsH);
+
+    const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
+    let currentTop = baseTop;
+
+    for (let i = 0; i < numSections; i++) {
+      const share = sectionSplits[i] || 50;
+      const hPercent = (share / totalShares) * availableForSectionsH;
+      layout.push({ id: i + 1, top: currentTop, height: hPercent });
+      currentTop += hPercent + relSpacing;
     }
     return layout;
-  }, [hasHeader, headerHeight, numSections, sectionSplits]);
+  }, [hasHeader, headerHeight, numSections, sectionSplits, spacing]);
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
@@ -599,18 +608,34 @@ export default function CollageEditor() {
     const relSpacing = spacing * unitScale;
     const relOuterPadding = outerPadding * unitScale;
 
+    // The whole collage width is 100.
+    // The whole collage physical height (in same units as width) is 100 / ratio.
+    const canvasPhysW = 100;
+    const canvasPhysH = 100 / aspectRatio.ratio;
+    
+    // Content area inside outerPadding
+    const usableCanvasW = canvasPhysW - relOuterPadding * 2;
+    const usableCanvasH = canvasPhysH - relOuterPadding * 2;
+    const headerPhysH = (hasHeader ? headerHeight / 100 : 0) * usableCanvasH;
+    
+    // Total vertical gap in physical units
+    const numGaps = numSections - 1;
+    const totalGapsPhysH = Math.max(0, numGaps * relSpacing);
+    const usableSectionsPhysH = Math.max(1, (usableCanvasH - headerPhysH) - totalGapsPhysH);
+
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
       if (sectionImages.length === 0) return;
 
-      // Available space after discounting outerPadding
-      const physW = 100 - (relOuterPadding * 2);
-      const physH = (section.height / aspectRatio.ratio) - (relOuterPadding * 2);
+      const physW = usableCanvasW;
+      const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
+      const share = sectionSplits[section.id - 1] || 50;
+      const physH = (share / totalShares) * usableSectionsPhysH;
       
       data[section.id] = getMosaicLayout(sectionImages, physW, physH, relSpacing);
     });
     return data;
-  }, [images, sectionsLayout, aspectRatio.ratio, spacing, outerPadding]);
+  }, [images, sectionsLayout, aspectRatio.ratio, spacing, outerPadding, hasHeader, headerHeight, numSections, sectionSplits]);
 
   const handleImageDragStart = (e: React.DragEvent, id: string) => {
     setDraggedImageId(id);
@@ -796,7 +821,7 @@ export default function CollageEditor() {
         if (sImgs.length === 0) continue;
         
         const secW = usableW;
-        const secH = (section.height / 100) * usableH;
+        const secH = (section.height / 100) * (usableH - (hasHeader ? (headerHeight / 100) * usableH : 0) - (numSections - 1) * (spacing * exportScale));
         const secY = outerPad + (section.top / 100) * usableH;
         const secX = outerPad;
         const layoutData = sectionLayoutsData[section.id] || [];
@@ -1033,9 +1058,9 @@ export default function CollageEditor() {
                     const scaleFactor = Math.max(0.4, Math.min(1, section.height / 20));
 
                     return (
-                      <div key={section.id} className={cn("absolute left-0 w-full transition-colors cursor-pointer group", editMode === 'move-section' && "bg-primary/[0.02] border-b border-primary/20", "hover:bg-primary/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(22,101,52,0.1)]", draggedImageId && "bg-primary/[0.02]", isDraggingSplitter === idx && "bg-primary/[0.06]")} style={{ top: `${section.top}%`, height: `${section.height}%` }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleImageDrop(e, section.id)} onClick={() => setActiveSection(section.id)}>
+                      <div key={section.id} className={cn("absolute left-0 w-full transition-colors cursor-pointer group", editMode === 'move-section' && "bg-primary/[0.02] border border-primary/20", "hover:bg-primary/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(22,101,52,0.1)]", draggedImageId && "bg-primary/[0.02]", isDraggingSplitter === idx && "bg-primary/[0.06]")} style={{ top: `${section.top}%`, height: `${section.height}%` }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleImageDrop(e, section.id)} onClick={() => setActiveSection(section.id)}>
                         {sImgs.length === 0 ? <div className="w-full h-full flex flex-col items-center justify-center gap-2 animate-pulse"><PlusCircle className="h-8 w-8 text-muted-foreground/40 group-hover:scale-125 transition-transform" /><span className="text-[8px] font-black uppercase text-muted-foreground/40 tracking-widest">{t.selectToEdit}</span></div> :
-                          <div className="w-full h-full relative">
+                          <div className="w-full h-full relative overflow-hidden">
                             {sImgs.map((img, i) => {
                               const cell = layoutData[i]; if (!cell) return null;
                               return (
@@ -1157,3 +1182,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
