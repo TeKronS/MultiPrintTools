@@ -51,14 +51,16 @@ import {
   SheetContent, 
   SheetHeader, 
   SheetTitle,
-  SheetDescription
+  SheetDescription,
+  SheetFooter
 } from "@/components/ui/sheet";
 import { 
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription
+  DialogDescription,
+  DialogFooter
 } from "@/components/ui/dialog";
 import { 
   AlertDialog,
@@ -219,7 +221,7 @@ function getMosaicLayout(
       const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
       const splitH = rect.h * ratioA;
       recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, blockA);
-      recurse({ x: rect.x, y: rect.y + splitH, w: rect.w, h: rect.h - splitH }, blockB);
+      recurse({ x: rect.x + splitH, y: rect.y, w: rect.w, h: rect.h - splitH }, blockB);
     }
   }
   
@@ -235,7 +237,6 @@ function getMosaicLayout(
   
   recurse({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
 
-  // Normalization with fit and center within section
   const minX = Math.min(...results.map(r => r.x));
   const minY = Math.min(...results.map(r => r.y));
   const maxX = Math.max(...results.map(r => r.x + r.w));
@@ -580,7 +581,6 @@ export default function CollageEditor() {
     const baseTop = hasHeader ? headerHeight : 0;
     const availableTotalH = 100 - baseTop;
     
-    // Scale spacing into relative vertical percentage
     const previewW = 450;
     const unitScale = 100 / previewW;
     const relSpacing = spacing * unitScale;
@@ -608,17 +608,13 @@ export default function CollageEditor() {
     const relSpacing = spacing * unitScale;
     const relOuterPadding = outerPadding * unitScale;
 
-    // The whole collage width is 100.
-    // The whole collage physical height (in same units as width) is 100 / ratio.
     const canvasPhysW = 100;
     const canvasPhysH = 100 / aspectRatio.ratio;
     
-    // Content area inside outerPadding
     const usableCanvasW = canvasPhysW - relOuterPadding * 2;
     const usableCanvasH = canvasPhysH - relOuterPadding * 2;
     const headerPhysH = (hasHeader ? headerHeight / 100 : 0) * usableCanvasH;
     
-    // Total vertical gap in physical units
     const numGaps = numSections - 1;
     const totalGapsPhysH = Math.max(0, numGaps * relSpacing);
     const usableSectionsPhysH = Math.max(1, (usableCanvasH - headerPhysH) - totalGapsPhysH);
@@ -759,7 +755,6 @@ export default function CollageEditor() {
       const previewW = previewRef.current.offsetWidth || 450;
       const exportScale = baseW / previewW;
       
-      // Background
       if (bgImageUrl) {
         const bgImg = new window.Image();
         bgImg.src = bgImageUrl;
@@ -821,7 +816,7 @@ export default function CollageEditor() {
         if (sImgs.length === 0) continue;
         
         const secW = usableW;
-        const secH = (section.height / 100) * (usableH - (hasHeader ? (headerHeight / 100) * usableH : 0) - (numSections - 1) * (spacing * exportScale));
+        const secH = (section.height / 100) * usableH;
         const secY = outerPad + (section.top / 100) * usableH;
         const secX = outerPad;
         const layoutData = sectionLayoutsData[section.id] || [];
