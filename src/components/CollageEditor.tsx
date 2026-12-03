@@ -169,16 +169,20 @@ function getMosaicLayout(
 ): CellLayout[] {
   if (imgs.length === 0) return [];
   const results: CellLayout[] = new Array(imgs.length);
-  
+  const MIN_SIZE = 70; // Tamaño mínimo legible en px reales de preview
+
   function getEffectiveAR(idx: number) {
     const img = imgs[idx];
-    return (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100);
+    const cropW = img.crop.width / 100;
+    const cropH = img.crop.height / 100;
+    return (img.aspectRatio * cropW) / cropH;
   }
 
   function getGroupAR(indices: number[], isHorizontal: boolean): number {
     if (indices.length === 1) return getEffectiveAR(indices[0]);
     
-    const mid = 1; // Protagonista es el primero
+    // Partición jerárquica: 1 protagonista vs resto
+    const mid = 1;
     const groupA = indices.slice(0, mid);
     const groupB = indices.slice(mid);
     
@@ -193,17 +197,14 @@ function getMosaicLayout(
       const idx = indices[0];
       const ar = getEffectiveAR(idx);
       
-      // Caja útil real descontando el espaciado
-      const usableW = Math.max(0.1, rect.w - spacing);
-      const usableH = Math.max(0.1, rect.h - spacing);
-      
+      // Ajuste proporcional puro dentro del rect sin recortar
       let finalW, finalH;
-      if (ar > usableW / usableH) {
-        finalW = usableW;
-        finalH = usableW / ar;
+      if (ar > rect.w / rect.h) {
+        finalW = rect.w;
+        finalH = rect.w / ar;
       } else {
-        finalH = usableH;
-        finalW = usableH * ar;
+        finalH = rect.h;
+        finalW = rect.h * ar;
       }
       
       results[idx] = {
@@ -215,6 +216,7 @@ function getMosaicLayout(
       return;
     }
     
+    // Decidir corte basado en dimensiones físicas reales
     const isHorizontalSplit = rect.w >= rect.h;
     const mid = 1;
     const groupA = indices.slice(0, mid);
@@ -224,47 +226,50 @@ function getMosaicLayout(
     const arB = getGroupAR(groupB, !isHorizontalSplit);
 
     if (isHorizontalSplit) {
+      // Corte horizontal (bloques lado a lado)
+      // El espacio útil es rect.w - spacing. Se reparte según AR.
       const ratioA = arA / (arA + arB);
-      const splitW = rect.w * ratioA;
+      const usableW = Math.max(0, rect.w - spacing);
+      const splitW = usableW * ratioA;
+      
       solve({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, groupA);
-      solve({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, groupB);
+      solve({ x: rect.x + splitW + spacing, y: rect.y, w: usableW - splitW, h: rect.h }, groupB);
     } else {
+      // Corte vertical (bloques uno encima de otro)
       const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
-      const splitH = rect.h * ratioA;
+      const usableH = Math.max(0, rect.h - spacing);
+      const splitH = usableH * ratioA;
+      
       solve({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, groupA);
-      solve({ x: rect.x, y: rect.y + splitH, w: rect.w, h: rect.h - splitH }, groupB);
+      solve({ x: rect.x, y: rect.y + splitH + spacing, w: rect.w, h: usableH - splitH }, groupB);
     }
   }
   
+  // Cálculo inicial y escalado de seguridad
   const allIndices = imgs.map((_, i) => i);
-  // Intentamos ambos cortes para ver cuál aprovecha mejor el área (escala mayor)
-  const arH = getGroupAR(allIndices, true);
-  const arV = getGroupAR(allIndices, false);
-  
-  // Elegimos la orientación que mejor encaje en el aspecto de la sección
-  const sectionAR = physW / physH;
-  const useHorizontal = Math.abs(arH - sectionAR) < Math.abs(arV - sectionAR);
-  const totalMosaicAR = useHorizontal ? arH : arV;
-  
-  let mW, mH;
-  if (totalMosaicAR > sectionAR) {
-    mW = physW;
-    mH = physW / totalMosaicAR;
-  } else {
-    mH = physH;
-    mW = physH * totalMosaicAR;
-  }
-  
-  solve({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
+  solve({ x: 0, y: 0, w: physW, h: physH }, allIndices);
 
-  // Normalización final y escala de seguridad para que nada roce los bordes
-  return results.map(r => {
-    const x = Math.max(0, Math.min(100, (r.x / physW) * 100));
-    const y = Math.max(0, Math.min(100, (r.y / physH) * 100));
-    const w = Math.max(0.1, Math.min(100 - x, (r.w / physW) * 100));
-    const h = Math.max(0.1, Math.min(100 - y, (r.h / physH) * 100));
-    return { x, y, w, h };
+  // Normalización final: calcular bounding box real y centrarlo
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  results.forEach(r => {
+    minX = Math.min(minX, r.x); minY = Math.min(minY, r.y);
+    maxX = Math.max(maxX, r.x + r.w); maxY = Math.max(maxY, r.y + r.h);
   });
+
+  const totalW = maxX - minX;
+  const totalH = maxY - minY;
+  
+  // Escalado uniforme para maximizar área y centrar
+  const fitScale = Math.min(1, physW / totalW, physH / totalH);
+  const offsetX = (physW - totalW * fitScale) / 2;
+  const offsetY = (physH - totalH * fitScale) / 2;
+
+  return results.map(r => ({
+    x: ((minX + (r.x - minX) * fitScale + offsetX) / physW) * 100,
+    y: ((minY + (r.y - minY) * fitScale + offsetY) / physH) * 100,
+    w: ((r.w * fitScale) / physW) * 100,
+    h: ((r.h * fitScale) / physH) * 100
+  }));
 }
 
 function CropEditorContent({ 
@@ -588,59 +593,48 @@ export default function CollageEditor() {
   }, []);
 
   const sectionsLayout = useMemo(() => {
-    const layout = [];
-    const baseTop = hasHeader ? headerHeight : 0;
-    const availableTotalH = 100 - baseTop;
+    const PREVIEW_COORD_H = 450 / aspectRatio.ratio;
+    const spacingPercent = (spacing / PREVIEW_COORD_H) * 100;
     
-    // Normalización de espaciado proporcional
-    const relSpacing = spacing * 0.1;
+    const baseTop = hasHeader ? headerHeight : 0;
     const numGaps = numSections - 1;
-    const totalGapsH = Math.max(0, numGaps * relSpacing);
-    const availableForSectionsH = Math.max(1, availableTotalH - totalGapsH);
+    const totalGapsH = Math.max(0, numGaps * spacingPercent);
+    const availableForSectionsH = Math.max(1, (100 - baseTop) - totalGapsH);
 
     const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
     let currentTop = baseTop;
+    const layout = [];
 
     for (let i = 0; i < numSections; i++) {
       const share = sectionSplits[i] || 50;
       const hPercent = (share / totalShares) * availableForSectionsH;
       layout.push({ id: i + 1, top: currentTop, height: hPercent });
-      currentTop += hPercent + relSpacing;
+      currentTop += hPercent + spacingPercent;
     }
     return layout;
-  }, [hasHeader, headerHeight, numSections, sectionSplits, spacing]);
+  }, [hasHeader, headerHeight, numSections, sectionSplits, spacing, aspectRatio.ratio]);
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
-    const unitScale = 0.5; // Factor de escala para el spacing en el algoritmo
-    const relSpacing = spacing * unitScale;
-    const relOuterPadding = outerPadding * unitScale;
-
-    const canvasPhysW = 100;
-    const canvasPhysH = 100 / aspectRatio.ratio;
+    const previewW = 450;
+    const previewH = 450 / aspectRatio.ratio;
     
-    const usableCanvasW = Math.max(1, canvasPhysW - relOuterPadding * 2);
-    const usableCanvasH = Math.max(1, canvasPhysH - relOuterPadding * 2);
-    
-    const baseTop = hasHeader ? headerHeight : 0;
-    const headerPhysH = (baseTop / 100) * usableCanvasH;
-    const numGaps = numSections - 1;
-    const totalGapsPhysH = Math.max(0, numGaps * relSpacing);
-    const usableSectionsPhysH = Math.max(1, (usableCanvasH - headerPhysH) - totalGapsPhysH);
+    // Área útil total descontando outerPadding pareado
+    const usableW = Math.max(1, previewW - outerPadding * 2);
+    const usableH = Math.max(1, previewH - outerPadding * 2);
 
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
       if (sectionImages.length === 0) return;
 
-      const physW = usableCanvasW;
-      const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
-      const share = sectionSplits[section.id - 1] || 50;
-      const physH = (share / totalShares) * usableSectionsPhysH;
+      const physW = usableW;
+      // Convertimos el porcentaje de altura de sección a píxeles de preview reales
+      const physH = (section.height / 100) * usableH;
       
-      data[section.id] = getMosaicLayout(sectionImages, physW, physH, relSpacing);
+      data[section.id] = getMosaicLayout(sectionImages, physW, physH, spacing);
     });
     return data;
-  }, [images, sectionsLayout, aspectRatio.ratio, spacing, outerPadding, hasHeader, headerHeight, numSections, sectionSplits]);
+  }, [images, sectionsLayout, aspectRatio.ratio, spacing, outerPadding]);
 
   const handleImageDragStart = (e: React.DragEvent, id: string) => {
     setDraggedImageId(id);
@@ -755,15 +749,15 @@ export default function CollageEditor() {
     try {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      if (!ctx || !previewRef.current) return;
+      if (!ctx) return;
       
       const baseW = 2400; 
       const baseH = baseW / aspectRatio.ratio;
       canvas.width = baseW;
       canvas.height = baseH;
-      const previewW = previewRef.current.offsetWidth || 450;
-      const exportScale = baseW / previewW;
+      const exportScale = baseW / 450; // Sincronizado con Preview Coord Base
       
+      // Fondo
       if (bgImageUrl) {
         const bgImg = new window.Image();
         bgImg.src = bgImageUrl;
@@ -797,6 +791,7 @@ export default function CollageEditor() {
       const usableW = canvas.width - (outerPad * 2);
       const usableH = canvas.height - (outerPad * 2);
 
+      // Cabecera
       if (hasHeader) {
         const hHeight = (headerHeight / 100) * usableH;
         let currentX = outerPad;
@@ -820,6 +815,7 @@ export default function CollageEditor() {
         }
       }
 
+      // Secciones e Imágenes
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
         if (sImgs.length === 0) continue;
@@ -1188,3 +1184,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
