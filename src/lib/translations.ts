@@ -74,6 +74,7 @@ export const translations = {
     costoDesc: 'Advanced quote calculator based on ink coverage, paper type and machine time.',
     comingSoon: 'Coming Soon',
     popular: 'Flagship',
+    underConstruction: 'UNDER CONSTRUCTION',
     // Collage
     collageTitle: 'Quick Collage',
     collageDesc: 'Create professional photo mosaics with sections, headers and custom gradients.',
@@ -314,7 +315,7 @@ export const translations = {
     customSheet: 'Personalizado (Rollo)',
     rollWidth: 'Ancho de Rollo (Fijo)',
     rollLength: 'Largo de Corte (Variable)',
-    rollDesc: 'Ideal para plotters. La dimensión fija es el ancho del rollo; la variable es el largo que desees cortar.',
+    rollDesc: 'Ideal for plotters. La dimensión fija es el ancho del rollo; la variable es el largo que desees cortar.',
     singlePageExport: 'Exportar como Tira Única',
     singlePageExportDesc: 'Combina todos los paneles en una sola página larga para impresión continua en rollo.',
     // Home translations
@@ -336,6 +337,7 @@ export const translations = {
     costoDesc: 'Calculadora avanzada de presupuestos basada en cobertura de tinta, tipo de papel y tiempo de máquina.',
     comingSoon: 'Próximamente',
     popular: 'Estrella',
+    underConstruction: 'EN CONSTRUCCIÓN',
     // Collage
     collageTitle: 'Collage Rápido',
     collageDesc: 'Crea mosaicos de fotos profesionales con secciones, cabeceras y degradados personalizados.',

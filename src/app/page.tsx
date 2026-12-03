@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -63,7 +64,7 @@ export default function Home() {
       icon: <Layout className="h-8 w-8 text-indigo-500" />,
       href: "/collage",
       status: "active",
-      badge: "NEW"
+      badge: t.underConstruction
     },
     {
       title: t.stickerSheetTitle,
@@ -255,3 +256,4 @@ export default function Home() {
     </div>
   );
 }
+

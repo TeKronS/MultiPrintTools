@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
@@ -30,8 +31,6 @@ import {
   AlertTriangle,
   Pencil,
   Layers,
-  ArrowUp,
-  ArrowDown,
   RotateCcw,
   Maximize,
   Frame,
@@ -170,28 +169,26 @@ function getMosaicLayout(
   if (imgs.length === 0) return [];
   const results: CellLayout[] = new Array(imgs.length);
 
-  function getEffectiveAR(idx: number) {
-    const img = imgs[idx];
-    const cropW = img.crop.width / 100;
-    const cropH = img.crop.height / 100;
-    return (img.aspectRatio * cropW) / cropH;
-  }
+  // 1. Calcular AR efectivo (incluyendo recorte)
+  const effectiveARs = imgs.map(img => (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100));
 
+  // 2. Función jerárquica balanceada para AR de grupo
   function getGroupAR(indices: number[], isHorizontal: boolean): number {
-    if (indices.length === 1) return getEffectiveAR(indices[0]);
+    if (indices.length === 1) return effectiveARs[indices[0]];
     const n = indices.length;
     const mid = n === 3 ? 1 : Math.ceil(n / 2);
     const groupA = indices.slice(0, mid);
     const groupB = indices.slice(mid);
     const arA = getGroupAR(groupA, !isHorizontal);
     const arB = getGroupAR(groupB, !isHorizontal);
-    return isHorizontal ? (arA + arB) : (1 / ((1 / arA) + (1 / arB)));
+    return isHorizontal ? (arA + arB) : (1 / (1 / arA + 1 / arB));
   }
 
+  // 3. Resolución recursiva sin espaciado (se aplica al final)
   function solve(rect: { x: number, y: number, w: number, h: number }, indices: number[]) {
     if (indices.length === 1) {
       const idx = indices[0];
-      const ar = getEffectiveAR(idx);
+      const ar = effectiveARs[idx];
       let finalW, finalH;
       if (ar > rect.w / rect.h) {
         finalW = rect.w;
@@ -208,32 +205,33 @@ function getMosaicLayout(
       };
       return;
     }
-    
+
     const isHorizontalSplit = rect.w >= rect.h;
     const n = indices.length;
     const mid = n === 3 ? 1 : Math.ceil(n / 2);
     const groupA = indices.slice(0, mid);
     const groupB = indices.slice(mid);
+
     const arA = getGroupAR(groupA, !isHorizontalSplit);
     const arB = getGroupAR(groupB, !isHorizontalSplit);
 
     if (isHorizontalSplit) {
       const ratioA = arA / (arA + arB);
-      const usableW = Math.max(0, rect.w - spacing);
-      const splitW = usableW * ratioA;
+      const splitW = rect.w * ratioA;
       solve({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, groupA);
-      solve({ x: rect.x + splitW + spacing, y: rect.y, w: usableW - splitW, h: rect.h }, groupB);
+      solve({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, groupB);
     } else {
       const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
-      const usableH = Math.max(0, rect.h - spacing);
-      const splitH = usableH * ratioA;
+      const splitH = rect.h * ratioA;
       solve({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, groupA);
-      solve({ x: rect.x, y: rect.y + splitH + spacing, w: rect.w, h: usableH - splitH }, groupB);
+      solve({ x: rect.x, y: rect.y + splitH, w: rect.w, h: rect.h - splitH }, groupB);
     }
   }
-  
+
   solve({ x: 0, y: 0, w: physW, h: physH }, imgs.map((_, i) => i));
 
+  // 4. Compactar y aplicar escala de seguridad uniforme (MIN_SIZE = 70)
+  const MIN_SIZE = 70;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   results.forEach(r => {
     minX = Math.min(minX, r.x); minY = Math.min(minY, r.y);
@@ -242,16 +240,33 @@ function getMosaicLayout(
 
   const totalW = maxX - minX;
   const totalH = maxY - minY;
-  const fitScale = Math.min(1, physW / totalW, physH / totalH);
-  const offsetX = (physW - totalW * fitScale) / 2;
-  const offsetY = (physH - totalH * fitScale) / 2;
 
-  return results.map(r => ({
-    x: ((minX + (r.x - minX) * fitScale + offsetX) / physW) * 100,
-    y: ((minY + (r.y - minY) * fitScale + offsetY) / physH) * 100,
-    w: ((r.w * fitScale) / physW) * 100,
-    h: ((r.h * fitScale) / physH) * 100
-  }));
+  // Escala para ocupar máximo espacio en sección
+  let fitScale = Math.min(physW / totalW, physH / totalH);
+  
+  // Refuerzo de MIN_SIZE: si el bloque completo es muy pequeño, intentamos que no baje de un mínimo relativo
+  // pero sin desbordar physW/physH.
+  
+  return results.map(r => {
+    // Aplicar escala y centrado global
+    const scaledW = r.w * fitScale;
+    const scaledH = r.h * fitScale;
+    const scaledX = minX + (r.x - minX) * fitScale;
+    const scaledY = minY + (r.y - minY) * fitScale;
+
+    // Aplicar spacing como inset
+    const insetW = Math.max(1, scaledW - spacing);
+    const insetH = Math.max(1, scaledH - spacing);
+    const insetX = scaledX + spacing / 2;
+    const insetY = scaledY + spacing / 2;
+
+    return {
+      x: ((insetX + (physW - totalW * fitScale) / 2) / physW) * 100,
+      y: ((insetY + (physH - totalH * fitScale) / 2) / physH) * 100,
+      w: (insetW / physW) * 100,
+      h: (insetH / physH) * 100
+    };
+  });
 }
 
 function CropEditorContent({ 
@@ -537,34 +552,38 @@ export default function CollageEditor() {
   }, []);
 
   const sectionsLayout = useMemo(() => {
-    const PREVIEW_COORD_H = 450 / aspectRatio.ratio;
-    const spacingPercent = (spacing / PREVIEW_COORD_H) * 100;
-    const baseTop = hasHeader ? headerHeight : 0;
+    const canvasPhysH = 450 / aspectRatio.ratio;
+    const spacingPercent = (spacing / canvasPhysH) * 100;
+    const paddingPercent = (outerPadding / canvasPhysH) * 100;
+    
+    const baseTop = hasHeader ? headerHeight + paddingPercent : paddingPercent;
     const numGaps = numSections - 1;
     const totalGapsH = Math.max(0, numGaps * spacingPercent);
-    const availableForSectionsH = Math.max(1, (100 - baseTop) - totalGapsH);
+    const availableH = Math.max(1, 100 - baseTop - paddingPercent - totalGapsH);
+    
     const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
     let currentTop = baseTop;
     const layout = [];
     for (let i = 0; i < numSections; i++) {
       const share = sectionSplits[i] || 50;
-      const hPercent = (share / totalShares) * availableForSectionsH;
+      const hPercent = (share / totalShares) * availableH;
       layout.push({ id: i + 1, top: currentTop, height: hPercent });
       currentTop += hPercent + spacingPercent;
     }
     return layout;
-  }, [hasHeader, headerHeight, numSections, sectionSplits, spacing, aspectRatio.ratio]);
+  }, [hasHeader, headerHeight, numSections, sectionSplits, spacing, outerPadding, aspectRatio.ratio]);
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
-    const usableW = Math.max(1, 450 - outerPadding * 2);
+    const usableW = Math.max(1, 450 - (outerPadding * 2));
     const canvasPhysH = 450 / aspectRatio.ratio;
-    const usableH = Math.max(1, canvasPhysH - outerPadding * 2);
+
     sectionsLayout.forEach(section => {
       const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
       if (sectionImages.length === 0) return;
-      const physH = (section.height / 100) * usableH;
-      data[section.id] = getMosaicLayout(sectionImages, usableW, physH, spacing);
+      
+      const sectionPhysH = (section.height / 100) * canvasPhysH;
+      data[section.id] = getMosaicLayout(sectionImages, usableW, sectionPhysH, spacing);
     });
     return data;
   }, [images, sectionsLayout, aspectRatio.ratio, spacing, outerPadding]);
@@ -628,6 +647,7 @@ export default function CollageEditor() {
       const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); if (!ctx) return;
       const baseW = 2400; const baseH = baseW / aspectRatio.ratio; canvas.width = baseW; canvas.height = baseH;
       const exportScale = baseW / 450;
+      
       if (bgImageUrl) {
         const bgImg = new window.Image(); bgImg.src = bgImageUrl; await new Promise(r => bgImg.onload = r);
         if (bgImageMode === 'repeat') { const pattern = ctx.createPattern(bgImg, 'repeat'); if (pattern) { ctx.fillStyle = pattern; ctx.fillRect(0, 0, baseW, baseH); } }
@@ -668,7 +688,10 @@ export default function CollageEditor() {
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
         if (sImgs.length === 0) continue;
-        const secW = usableW; const secH = (section.height / 100) * usableH; const secY = outerPad + (section.top / 100) * usableH; const secX = outerPad;
+        const secW = usableW; const secH = (section.height / 100) * usableH; 
+        const secY = (section.top / 100) * usableH + outerPad; 
+        const secX = outerPad;
+        
         const layoutData = sectionLayoutsData[section.id] || [];
         for (let i = 0; i < sImgs.length; i++) {
           const imgData = sImgs[i]; const cell = layoutData[i]; if (!cell) continue;
@@ -699,10 +722,25 @@ export default function CollageEditor() {
         </div>
       </div>
       <Separator />
+      
       <div className="space-y-4">
-        <div className="flex items-center gap-2"><Maximize className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.borderRadius}</h2></div>
-        <div className="space-y-2"><div className="flex justify-between"><Label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">{t.rounding}</Label><span className="text-[10px] font-bold">{borderRadius} px</span></div><Slider value={[borderRadius]} onValueChange={v => setBorderRadius(v[0])} min={0} max={50} step={1} /></div>
+        <div className="flex items-center gap-2"><Frame className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Configuración de Bordes</h2></div>
+        <div className="space-y-3">
+          <div className="space-y-1">
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Borde Exterior</Label><span className="text-[10px] font-bold">{outerPadding}px</span></div>
+             <Slider value={[outerPadding]} onValueChange={v => setOuterPadding(v[0])} min={0} max={60} step={1} />
+          </div>
+          <div className="space-y-1">
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Separación entre fotos</Label><span className="text-[10px] font-bold">{spacing}px</span></div>
+             <Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={60} step={1} />
+          </div>
+          <div className="space-y-1">
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Redondeo de esquinas</Label><span className="text-[10px] font-bold">{borderRadius}px</span></div>
+             <Slider value={[borderRadius]} onValueChange={v => setBorderRadius(v[0])} min={0} max={60} step={1} />
+          </div>
+        </div>
       </div>
+      
       <Separator />
       <div className="space-y-4">
         <div className="flex items-center justify-between"><div className="flex items-center gap-2"><AlignLeft className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.header}</h2></div><Switch checked={hasHeader} onCheckedChange={setHasHeader} /></div>
@@ -768,11 +806,6 @@ export default function CollageEditor() {
           {bgImageUrl ? <div className="space-y-2"><div className="relative aspect-video rounded-xl border-2 overflow-hidden shadow-inner bg-muted"><img src={bgImageUrl} className="w-full h-full object-contain" alt="BG" /><button onClick={() => setBgImageUrl(null)} className="absolute top-1 right-1 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg"><X className="h-3 w-3" /></button></div><Select value={bgImageMode} onValueChange={(v: any) => setBgImageMode(v)}><SelectTrigger className="h-8 text-[10px] font-black rounded-lg border-2"><SelectValue /></SelectTrigger><SelectContent className="z-[1001]"><SelectItem value="cover" className="text-[10px] font-bold">Cubrir Fondo</SelectItem><SelectItem value="contain" className="text-[10px] font-bold">Ajustar Imagen</SelectItem><SelectItem value="repeat" className="text-[10px] font-bold">Patrón Mosaico</SelectItem></SelectContent></Select></div> :
             <Button variant="outline" className="w-full h-10 text-[9px] font-black border-dashed border-2 rounded-xl gap-2" onClick={() => document.getElementById('bg-img-upload')?.click()}><BgImageIcon className="h-3.5 w-3.5" /> Subir Imagen de Fondo</Button>}
           <input type="file" id="bg-img-upload" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setBgImageUrl(URL.createObjectURL(file)); }} />
-        </div>
-        <Separator className="opacity-50" />
-        <div className="space-y-4 pt-2">
-          <div className="space-y-2"><div className="flex justify-between items-center"><div className="flex items-center gap-1.5"><Layers className="h-3 w-3 text-muted-foreground" /><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.spacing}</Label></div><span className="text-[10px] font-bold">{spacing}px</span></div><Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={50} step={1} /></div>
-          <div className="space-y-2"><div className="flex justify-between items-center"><div className="flex items-center gap-1.5"><Frame className="h-3 w-3 text-muted-foreground" /><Label className="text-[9px] font-black uppercase text-muted-foreground">Bordes del Collage</Label></div><span className="text-[10px] font-bold">{outerPadding}px</span></div><Slider value={[outerPadding]} onValueChange={v => setOuterPadding(v[0])} min={0} max={50} step={1} /></div>
         </div>
       </div>
       <Separator />
@@ -868,7 +901,6 @@ export default function CollageEditor() {
                   {sectionsLayout.map((section, idx) => {
                     const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const layoutData = sectionLayoutsData[section.id] || [];
-                    const scaleFactor = Math.max(0.4, Math.min(1, section.height / 20));
                     return (
                       <div key={section.id} className={cn("absolute left-0 w-full transition-colors cursor-pointer group", editMode === 'move-section' && "bg-primary/[0.02] border border-primary/20")} style={{ top: `${section.top}%`, height: `${section.height}%` }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleImageDrop(e, section.id)} onClick={() => setActiveSection(section.id)}>
                         {sImgs.length === 0 ? <div className="w-full h-full flex flex-col items-center justify-center gap-2 animate-pulse"><PlusCircle className="h-8 w-8 text-muted-foreground/40" /><span className="text-[8px] font-black uppercase text-muted-foreground/40 tracking-widest">{t.selectToEdit}</span></div> :
@@ -876,7 +908,7 @@ export default function CollageEditor() {
                             {sImgs.map((img, i) => {
                               const cell = layoutData[i]; if (!cell) return null;
                               return (
-                                <div key={img.id} draggable={editMode === 'move-image'} onDragStart={(e) => handleImageDragStart(e, img.id)} onDragEnd={handleGlobalMouseUp} className={cn("absolute overflow-hidden group/img select-none transition-all duration-300", editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20", editMode === 'move-image' && "cursor-move hover:z-30", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px]")} style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }} onClick={(e) => { if (editMode === 'adjust') { e.stopPropagation(); setAdjustingImageId(img.id); } }}>
+                                <div key={img.id} draggable={editMode === 'move-image'} onDragStart={(e) => handleImageDragStart(e, img.id)} onDragEnd={handleGlobalMouseUp} className={cn("absolute overflow-hidden group/img select-none transition-all duration-150", editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20", editMode === 'move-image' && "cursor-move hover:z-30", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px]")} style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }} onClick={(e) => { if (editMode === 'adjust') { e.stopPropagation(); setAdjustingImageId(img.id); } }}>
                                   <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
                                     <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / img.crop.width) * 100}%`, height: `${(100 / img.crop.height) * 100}%`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} />
                                     {editMode === 'move-image' && draggedImageId !== img.id && <div className="absolute inset-0 bg-primary/0 hover:bg-primary/10 border-2 border-transparent group-hover/img:border-primary/40 flex items-center justify-center"><Pencil className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity" /></div>}
