@@ -51,8 +51,7 @@ import {
   SheetContent, 
   SheetHeader, 
   SheetTitle,
-  SheetDescription,
-  SheetFooter
+  SheetDescription
 } from "@/components/ui/sheet";
 import { 
   Dialog,
@@ -169,7 +168,7 @@ function getMosaicLayout(
   spacing: number
 ): CellLayout[] {
   if (imgs.length === 0) return [];
-  const results: { x: number; y: number; w: number; h: number }[] = new Array(imgs.length);
+  const results: CellLayout[] = new Array(imgs.length);
   
   function getEffectiveAR(idx: number) {
     const img = imgs[idx];
@@ -178,8 +177,15 @@ function getMosaicLayout(
 
   function getGroupAR(indices: number[], splitHorizontally: boolean): number {
     if (indices.length === 1) return getEffectiveAR(indices[0]);
-    const arA = getEffectiveAR(indices[0]);
-    const arB = getGroupAR(indices.slice(1), !splitHorizontally);
+    
+    // Partición jerárquica: 1 protagonista vs el resto para 3 fotos, o mitad/mitad para el resto
+    const mid = indices.length === 3 ? 1 : Math.ceil(indices.length / 2);
+    const groupA = indices.slice(0, mid);
+    const groupB = indices.slice(mid);
+    
+    const arA = getGroupAR(groupA, !splitHorizontally);
+    const arB = getGroupAR(groupB, !splitHorizontally);
+    
     return splitHorizontally ? (arA + arB) : (1 / ((1 / arA) + (1 / arB)));
   }
 
@@ -187,14 +193,18 @@ function getMosaicLayout(
     if (indices.length === 1) {
       const idx = indices[0];
       const ar = getEffectiveAR(idx);
+      
+      // Aplicamos el espaciado como un margen interno de seguridad
       const usableW = Math.max(0.1, rect.w - spacing);
       const usableH = Math.max(0.1, rect.h - spacing);
-      let finalW, finalH;
       
+      let finalW, finalH;
       if (ar > usableW / usableH) {
-        finalW = usableW; finalH = usableW / ar;
+        finalW = usableW;
+        finalH = usableW / ar;
       } else {
-        finalH = usableH; finalW = usableH * ar;
+        finalH = usableH;
+        finalW = usableH * ar;
       }
       
       results[idx] = {
@@ -207,21 +217,23 @@ function getMosaicLayout(
     }
     
     const isHorizontalSplit = rect.w > rect.h;
-    const blockA = [indices[0]];
-    const blockB = indices.slice(1);
-    const arA = getEffectiveAR(blockA[0]);
-    const arB = getGroupAR(blockB, !isHorizontalSplit);
+    const mid = indices.length === 3 ? 1 : Math.ceil(indices.length / 2);
+    const groupA = indices.slice(0, mid);
+    const groupB = indices.slice(mid);
+    
+    const arA = getGroupAR(groupA, !isHorizontalSplit);
+    const arB = getGroupAR(groupB, !isHorizontalSplit);
 
     if (isHorizontalSplit) {
       const ratioA = arA / (arA + arB);
       const splitW = rect.w * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, blockA);
-      recurse({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, blockB);
+      recurse({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, groupA);
+      recurse({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, groupB);
     } else {
       const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
       const splitH = rect.h * ratioA;
-      recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, blockA);
-      recurse({ x: rect.x + splitH, y: rect.y, w: rect.w, h: rect.h - splitH }, blockB);
+      recurse({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, groupA);
+      recurse({ x: rect.x + splitH, y: rect.y, w: rect.w, h: rect.h - splitH }, groupB);
     }
   }
   
@@ -230,29 +242,21 @@ function getMosaicLayout(
   
   let mW, mH;
   if (totalMosaicAR > physW / physH) {
-    mW = physW; mH = physW / totalMosaicAR;
+    mW = physW;
+    mH = physW / totalMosaicAR;
   } else {
-    mH = physH; mW = physH * totalMosaicAR;
+    mH = physH;
+    mW = physH * totalMosaicAR;
   }
   
   recurse({ x: (physW - mW) / 2, y: (physH - mH) / 2, w: mW, h: mH }, allIndices);
 
-  const minX = Math.min(...results.map(r => r.x));
-  const minY = Math.min(...results.map(r => r.y));
-  const maxX = Math.max(...results.map(r => r.x + r.w));
-  const maxY = Math.max(...results.map(r => r.y + r.h));
-  const actualW = maxX - minX;
-  const actualH = maxY - minY;
-  
-  const scale = Math.min(1, physW / actualW, physH / actualH);
-  const offsetX = (physW - actualW * scale) / 2 - minX * scale;
-  const offsetY = (physH - actualH * scale) / 2 - minY * scale;
-
+  // Normalización final a porcentajes estrictos [0, 100]
   return results.map(r => ({
-    x: Math.max(0, Math.min(100, ((r.x * scale + offsetX) / physW) * 100)),
-    y: Math.max(0, Math.min(100, ((r.y * scale + offsetY) / physH) * 100)),
-    w: Math.max(0.1, Math.min(100, ((r.w * scale) / physW) * 100)),
-    h: Math.max(0.1, Math.min(100, ((r.h * scale) / physH) * 100))
+    x: Math.max(0, Math.min(100, ((r.x) / physW) * 100)),
+    y: Math.max(0, Math.min(100, ((r.y) / physH) * 100)),
+    w: Math.max(0.1, Math.min(100, (r.w / physW) * 100)),
+    h: Math.max(0.1, Math.min(100, (r.h / physH) * 100))
   }));
 }
 
@@ -358,7 +362,7 @@ function CropEditorContent({
         </Button>
       </div>
       
-      <div className="flex-1 p-0 md:p-0 flex flex-col gap-2 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
+      <div className="flex-1 p-0 flex flex-col gap-2 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
         <div className="w-full flex-1 flex items-center justify-center relative min-h-0 p-4">
           <div className="relative aspect-square h-full max-h-full flex items-center justify-center bg-slate-200/50 rounded-2xl shadow-inner overflow-hidden border-2 border-border/20 p-2">
              <div 
@@ -503,7 +507,7 @@ export default function CollageEditor() {
 
   useEffect(() => {
     const hasWork = images.length > 0 || (hasHeader && headerColumns.some(c => c.content));
-    if (hasWork && window.history.state?.protected !== true) {
+    if (hasWork && typeof window !== 'undefined' && window.history.state?.protected !== true) {
       window.history.pushState({ protected: true }, '');
     }
     const handlePopState = () => {
@@ -613,7 +617,7 @@ export default function CollageEditor() {
     
     const usableCanvasW = canvasPhysW - relOuterPadding * 2;
     const usableCanvasH = canvasPhysH - relOuterPadding * 2;
-    const headerPhysH = (hasHeader ? headerHeight / 100 : 0) * usableCanvasH;
+    const headerPhysH = (hasHeader ? headerHeight / 100 : 0) * (canvasPhysH - relOuterPadding * 2);
     
     const numGaps = numSections - 1;
     const totalGapsPhysH = Math.max(0, numGaps * relSpacing);
@@ -987,7 +991,9 @@ export default function CollageEditor() {
         <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
           <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-card active:scale-95" onClick={() => setIsMenuOpen(!isMenuOpen)}><Settings2 className="h-6 w-6" /></Button>
           <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200] shadow-2xl border-l border-border">
-            <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex flex-col gap-3"><SheetTitle className="sr-only">Ajustes</SheetTitle><SheetDescription className="sr-only">Personalización</SheetDescription>
+            <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex flex-col gap-3">
+              <SheetTitle className="sr-only">Ajustes</SheetTitle>
+              <SheetDescription className="sr-only">Personalización</SheetDescription>
                <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
                  {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : (
                    <div className="flex items-center gap-2">
@@ -1028,7 +1034,7 @@ export default function CollageEditor() {
       </header>
       <main className="flex-1 flex overflow-hidden relative pb-20">
         <div className="flex-1 overflow-y-auto bg-muted/30">
-          <div className="min-h-full flex flex-col items-center justify-center py-10 md:py-10 relative">
+          <div className="min-h-full flex flex-col items-center justify-center py-10 relative">
             <div ref={previewRef} className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0" style={{ width: 'min(90vw, 450px)', aspectRatio: `${aspectRatio.ratio}`, background: bgImageUrl ? 'none' : (activeGradient !== 'none' ? activeGradient : bgColor) }}>
               {bgImageUrl && <div className="absolute inset-0 z-0 pointer-events-none" style={{ backgroundImage: `url(${bgImageUrl})`, backgroundSize: bgImageMode === 'repeat' ? 'auto' : bgImageMode, backgroundRepeat: bgImageMode === 'repeat' ? 'repeat' : 'no-repeat', backgroundPosition: 'center' }} />}
               <div className="absolute inset-0 z-10" style={{ padding: `${outerPadding}px` }}>
