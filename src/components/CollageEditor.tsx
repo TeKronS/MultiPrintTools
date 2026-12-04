@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
@@ -32,7 +31,6 @@ import {
   Pencil,
   Layers,
   RotateCcw,
-  Maximize,
   Frame,
   Image as BgImageIcon,
   Crop
@@ -167,106 +165,77 @@ function getMosaicLayout(
   spacing: number
 ): CellLayout[] {
   if (imgs.length === 0) return [];
+  const MIN_SIZE = 70;
   const results: CellLayout[] = new Array(imgs.length);
 
-  // 1. Calcular AR efectivo (incluyendo recorte)
   const effectiveARs = imgs.map(img => (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100));
+  
+  // Justified layout algorithm (Flickr-style rows)
+  const rows: number[][] = [[]];
+  const totalAR = effectiveARs.reduce((a, b) => a + b, 0);
+  const targetH = Math.max(MIN_SIZE, Math.sqrt((physW * physH) / totalAR) * 0.85);
 
-  // 2. Función jerárquica balanceada para AR de grupo
-  function getGroupAR(indices: number[], isHorizontal: boolean): number {
-    if (indices.length === 1) return effectiveARs[indices[0]];
-    const n = indices.length;
-    const mid = n === 3 ? 1 : Math.ceil(n / 2);
-    const groupA = indices.slice(0, mid);
-    const groupB = indices.slice(mid);
-    const arA = getGroupAR(groupA, !isHorizontal);
-    const arB = getGroupAR(groupB, !isHorizontal);
-    return isHorizontal ? (arA + arB) : (1 / (1 / arA + 1 / arB));
-  }
+  let currentRowWidth = 0;
+  let currentRowIdx = 0;
 
-  // 3. Resolución recursiva sin espaciado (se aplica al final)
-  function solve(rect: { x: number, y: number, w: number, h: number }, indices: number[]) {
-    if (indices.length === 1) {
-      const idx = indices[0];
-      const ar = effectiveARs[idx];
-      let finalW, finalH;
-      if (ar > rect.w / rect.h) {
-        finalW = rect.w;
-        finalH = rect.w / ar;
-      } else {
-        finalH = rect.h;
-        finalW = rect.h * ar;
-      }
-      results[idx] = {
-        x: rect.x + (rect.w - finalW) / 2,
-        y: rect.y + (rect.h - finalH) / 2,
-        w: finalW,
-        h: finalH
-      };
-      return;
-    }
-
-    const isHorizontalSplit = rect.w >= rect.h;
-    const n = indices.length;
-    const mid = n === 3 ? 1 : Math.ceil(n / 2);
-    const groupA = indices.slice(0, mid);
-    const groupB = indices.slice(mid);
-
-    const arA = getGroupAR(groupA, !isHorizontalSplit);
-    const arB = getGroupAR(groupB, !isHorizontalSplit);
-
-    if (isHorizontalSplit) {
-      const ratioA = arA / (arA + arB);
-      const splitW = rect.w * ratioA;
-      solve({ x: rect.x, y: rect.y, w: splitW, h: rect.h }, groupA);
-      solve({ x: rect.x + splitW, y: rect.y, w: rect.w - splitW, h: rect.h }, groupB);
+  effectiveARs.forEach((ar, idx) => {
+    const imgW = targetH * ar;
+    const gap = rows[currentRowIdx].length > 0 ? spacing : 0;
+    
+    if (currentRowWidth + gap + imgW > physW + spacing * 2 && rows[currentRowIdx].length > 0) {
+      currentRowIdx++;
+      rows[currentRowIdx] = [idx];
+      currentRowWidth = imgW;
     } else {
-      const ratioA = (1 / arA) / ((1 / arA) + (1 / arB));
-      const splitH = rect.h * ratioA;
-      solve({ x: rect.x, y: rect.y, w: rect.w, h: splitH }, groupA);
-      solve({ x: rect.x, y: rect.y + splitH, w: rect.w, h: rect.h - splitH }, groupB);
+      rows[currentRowIdx].push(idx);
+      currentRowWidth += gap + imgW;
     }
+  });
+
+  const rowLayouts: { h: number, indices: number[] }[] = [];
+  rows.forEach((rowIndices, rIdx) => {
+    const rowSumAR = rowIndices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
+    let h = (physW - (rowIndices.length - 1) * spacing) / rowSumAR;
+    
+    // Si es la última fila y es muy pequeña, mantenemos altura promedio
+    if (rIdx === rows.length - 1 && rows.length > 1) {
+      const prevH = rowLayouts[rIdx - 1].h;
+      if (h > prevH * 1.5) h = prevH;
+    } else if (rows.length === 1) {
+      h = Math.min(h, physH);
+    }
+    rowLayouts.push({ h, indices: rowIndices });
+  });
+
+  const totalRowsHeight = rowLayouts.reduce((sum, row) => sum + row.h, 0) + (rows.length - 1) * spacing;
+  let globalScale = 1;
+  if (totalRowsHeight > physH) {
+    globalScale = physH / totalRowsHeight;
   }
 
-  solve({ x: 0, y: 0, w: physW, h: physH }, imgs.map((_, i) => i));
+  const finalBlockH = totalRowsHeight * globalScale;
+  let startY = (physH - finalBlockH) / 2;
 
-  // 4. Compactar y aplicar escala de seguridad uniforme (MIN_SIZE = 70)
-  const MIN_SIZE = 70;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  results.forEach(r => {
-    minX = Math.min(minX, r.x); minY = Math.min(minY, r.y);
-    maxX = Math.max(maxX, r.x + r.w); maxY = Math.max(maxY, r.y + r.h);
+  rowLayouts.forEach(row => {
+    const rowH = row.h * globalScale;
+    const rowSumAR = row.indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
+    const rowW = (rowSumAR * row.h * globalScale) + (row.indices.length - 1) * spacing * globalScale;
+    let currentX = (physW - rowW) / 2;
+
+    row.indices.forEach(idx => {
+      const imgW = effectiveARs[idx] * row.h * globalScale;
+      results[idx] = {
+        x: (currentX / physW) * 100,
+        y: (startY / physH) * 100,
+        w: (imgW / physW) * 100,
+        h: (rowH / physH) * 100
+      };
+      currentX += imgW + spacing * globalScale;
+    });
+    startY += rowH + spacing * globalScale;
   });
 
-  const totalW = maxX - minX;
-  const totalH = maxY - minY;
-
-  // Escala para ocupar máximo espacio en sección
-  let fitScale = Math.min(physW / totalW, physH / totalH);
-  
-  // Refuerzo de MIN_SIZE: si el bloque completo es muy pequeño, intentamos que no baje de un mínimo relativo
-  // pero sin desbordar physW/physH.
-  
-  return results.map(r => {
-    // Aplicar escala y centrado global
-    const scaledW = r.w * fitScale;
-    const scaledH = r.h * fitScale;
-    const scaledX = minX + (r.x - minX) * fitScale;
-    const scaledY = minY + (r.y - minY) * fitScale;
-
-    // Aplicar spacing como inset
-    const insetW = Math.max(1, scaledW - spacing);
-    const insetH = Math.max(1, scaledH - spacing);
-    const insetX = scaledX + spacing / 2;
-    const insetY = scaledY + spacing / 2;
-
-    return {
-      x: ((insetX + (physW - totalW * fitScale) / 2) / physW) * 100,
-      y: ((insetY + (physH - totalH * fitScale) / 2) / physH) * 100,
-      w: (insetW / physW) * 100,
-      h: (insetH / physH) * 100
-    };
-  });
+  return results;
 }
 
 function CropEditorContent({ 
@@ -902,7 +871,7 @@ export default function CollageEditor() {
                     const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const layoutData = sectionLayoutsData[section.id] || [];
                     return (
-                      <div key={section.id} className={cn("absolute left-0 w-full transition-colors cursor-pointer group", editMode === 'move-section' && "bg-primary/[0.02] border border-primary/20")} style={{ top: `${section.top}%`, height: `${section.height}%` }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleImageDrop(e, section.id)} onClick={() => setActiveSection(section.id)}>
+                      <div key={section.id} className={cn("absolute left-0 w-full transition-all duration-150 cursor-pointer group", editMode === 'move-section' && "bg-primary/[0.02] border border-primary/20")} style={{ top: `${section.top}%`, height: `${section.height}%` }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleImageDrop(e, section.id)} onClick={() => setActiveSection(section.id)}>
                         {sImgs.length === 0 ? <div className="w-full h-full flex flex-col items-center justify-center gap-2 animate-pulse"><PlusCircle className="h-8 w-8 text-muted-foreground/40" /><span className="text-[8px] font-black uppercase text-muted-foreground/40 tracking-widest">{t.selectToEdit}</span></div> :
                           <div className="w-full h-full relative overflow-hidden">
                             {sImgs.map((img, i) => {

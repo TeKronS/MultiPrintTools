@@ -330,7 +330,7 @@ export const translations = {
     muralisTitle: 'Cuadrícula para Poster',
     muralisDesc: 'La mejor herramienta para dividir imagen para imprimir. Automatiza el proceso de dividir fotos en hojas técnicas con solapes perfectos.',
     pdfMasterTitle: 'Combinar PDF',
-    pdfMasterDesc: 'Combina varios archivos PDF en uno solo. Rápido, local y privado.',
+    pdfMasterDesc: 'Combinar varios archivos PDF en uno solo. Rápido, local y privado.',
     resizerTitle: 'Redimensionar Imagen',
     resizerDesc: 'Cambia el tamaño de imágenes a DPI específico para gigantografías sin pérdida de calidad visual.',
     costoTitle: 'Costo Print',
@@ -387,7 +387,7 @@ export const translations = {
     imgToPdfSeoFit: 'Ajuste de Imagen: "Ajustar a la página" mantiene la foto íntegra dentro de los márgenes. "Rellenar página" expande la imagen para cubrir todo el espacio asignado (útil para diseños sin bordes, aunque puede recortar partes de la foto).',
     imgToPdfSeoAuto: 'Proceso Automatizado: Olvídate de acomodar fotos a mano. Sube tus archivos y deja que nuestro motor de diseño genere el layout perfecto al instante. Ideal para crear PDF de "varias fotos en una hoja".',
     // PDF to Word
-    pdfToWordTitle: 'PDF to Word',
+    pdfToWordTitle: 'PDF a Word',
     pdfToWordDesc: 'Extrae el texto de tus archivos PDF y conviértelos en documentos de Word editables (.docx).',
     selectPdf: 'Seleccionar archivo PDF',
     convertingPdf: 'Convirtiéndo PDF a Word...',
@@ -455,7 +455,7 @@ export const translations = {
     copy: 'Copiar',
     copied: '¡Copiado!',
     clear: 'Limpiar',
-    characters: 'Caracteres',
+    characters: 'Characters',
     words: 'Palabras',
     // Sticker Sheet
     stickerSheetTitle: 'Plancha de Stickers',
@@ -505,7 +505,7 @@ export const translations = {
     resizerSeoStep2Title: 'Medidas Exactas',
     resizerSeoStep2Desc: 'Define el tamaño exacto en centímetros para murales, carteles o gigantografías. Nosotros hacemos los cálculos por ti.',
     resizerSeoStep3Title: 'Control de Formato',
-    resizerSeoStep3Desc: 'Mantén la proporción original o deforma la imagen para que encaje en marcos de medidas específicas o lienzos personalizados.',
+    resizerStep3Desc: 'Mantén la proporción original o deforma la imagen para que encaje en marcos de medidas específicas o lienzos personalizados.',
     // SEO PDF
     pdfSeoTitle: 'Gestión de PDF Segura y Local',
     pdfSeoIntro: 'Administra tus archivos PDF con total privacidad. Todo el procesamiento ocurre en tu navegador; tus archivos nunca llegan a nuestros servidores.',
@@ -531,4 +531,5 @@ export const translations = {
     contactButton: 'Ver Portafolio del Desarrollador'
   }
 };
+
 
