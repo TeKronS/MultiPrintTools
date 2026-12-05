@@ -133,6 +133,8 @@ const GRADIENTS = [
   { name: 'Luxury', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
 ];
 
+const MIN_SIZE = 70; // Tamaño mínimo legible en la escala de referencia 450px
+
 const generateThumbnail = (file: File): Promise<string> => {
   return new Promise((resolve) => {
     const img = new window.Image();
@@ -158,6 +160,10 @@ const generateThumbnail = (file: File): Promise<string> => {
   });
 };
 
+/**
+ * Motor de Mosaico Justificado Balanceado.
+ * Agrupa imágenes en filas equilibradas aprovechando physW y physH.
+ */
 function getMosaicLayout(
   imgs: CollageImage[], 
   physW: number, 
@@ -165,16 +171,20 @@ function getMosaicLayout(
   spacing: number
 ): CellLayout[] {
   if (imgs.length === 0) return [];
-  const MIN_SIZE = 70;
-  
+
   // Calcular AR efectiva (incluyendo crop)
   const effectiveARs = imgs.map(img => (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100));
   
-  // Heurística de agrupado balanceado
   const sectionAR = physW / physH;
-  let numRows = Math.max(1, Math.round(Math.sqrt(imgs.length / sectionAR)));
-  if (imgs.length <= 3) numRows = (sectionAR < 0.7 && imgs.length >= 2) ? 2 : 1;
+  // Decidir número de filas basándose en AR de sección y cantidad de fotos
+  let numRows = 1;
+  if (imgs.length >= 2) {
+    if (sectionAR < 0.6) numRows = Math.min(imgs.length, 3);
+    else if (sectionAR < 1.1) numRows = imgs.length <= 4 ? 2 : 3;
+    else numRows = imgs.length >= 6 ? 2 : 1;
+  }
 
+  // Agrupar en filas balanceadas
   const rows: number[][] = [];
   const itemsPerRow = Math.ceil(imgs.length / numRows);
   for (let i = 0; i < numRows; i++) {
@@ -183,34 +193,35 @@ function getMosaicLayout(
     if (start < end) rows.push(Array.from({ length: end - start }, (_, k) => start + k));
   }
 
-  const results: CellLayout[] = new Array(imgs.length);
-  const rowLayouts = rows.map(indices => {
-    const rowSumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
-    // Altura ideal para que las imágenes quepan en physW con space-evenly (N+1 espacios)
-    let h = (physW - (indices.length + 1) * spacing) / rowSumAR;
-    // Respetar tamaño mínimo
-    h = Math.max(h, MIN_SIZE / Math.min(...indices.map(idx => effectiveARs[idx])));
-    return { h, indices, sumAR: rowSumAR };
+  // Calcular altura ideal de cada fila para que llene physW con espaciado
+  const rowHeights = rows.map(indices => {
+    const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
+    const usableW = physW - (indices.length - 1) * spacing;
+    return Math.max(MIN_SIZE, usableW / sumAR);
   });
 
-  const totalBlockHeight = rowLayouts.reduce((sum, r) => sum + r.h, 0) + (rowLayouts.length - 1) * spacing;
-  let globalScale = 1;
-  if (totalBlockHeight > physH) {
-    globalScale = physH / totalBlockHeight;
-  }
+  const totalBlockH = rowHeights.reduce((s, h) => s + h, 0) + (rows.length - 1) * spacing;
+  
+  // Escala de seguridad para no desbordar physH
+  let scale = 1;
+  if (totalBlockH > physH) scale = physH / totalBlockH;
 
-  const finalBlockH = totalBlockHeight * globalScale;
+  const finalBlockH = totalBlockH * scale;
   let currentY = (physH - finalBlockH) / 2;
 
-  rowLayouts.forEach(row => {
-    const rowH = row.h * globalScale;
-    const n = row.indices.length;
-    const rowImgsW = row.sumAR * rowH;
-    // Reparto horizontal space-evenly
-    const actualGapW = (physW - rowImgsW) / (n + 1);
+  const results: CellLayout[] = new Array(imgs.length);
+
+  rows.forEach((indices, rowIndex) => {
+    const rowH = rowHeights[rowIndex] * scale;
+    const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
+    const totalImgsW = sumAR * rowH;
     
-    let currentX = actualGapW;
-    row.indices.forEach(idx => {
+    // Reparto horizontal space-evenly
+    const totalGapW = physW - totalImgsW;
+    const gap = totalGapW / (indices.length + 1);
+    
+    let currentX = gap;
+    indices.forEach(idx => {
       const imgW = effectiveARs[idx] * rowH;
       results[idx] = {
         x: (currentX / physW) * 100,
@@ -218,9 +229,9 @@ function getMosaicLayout(
         w: (imgW / physW) * 100,
         h: (rowH / physH) * 100
       };
-      currentX += imgW + actualGapW;
+      currentX += imgW + gap;
     });
-    currentY += rowH + spacing * globalScale;
+    currentY += rowH + spacing * scale;
   });
 
   return results;
@@ -511,18 +522,16 @@ export default function CollageEditor() {
   }, []);
 
   const sectionsLayout = useMemo(() => {
-    const canvasPhysH = 450 / aspectRatio.ratio;
-    const spacingScale = spacing / 450;
-    const spacingPercent = spacingScale * 100;
-    const paddingPercent = (outerPadding / canvasPhysH) * 100;
+    const canvasH = 100 / aspectRatio.ratio;
+    const paddingPercent = (outerPadding / 450) * 100;
+    const spacingPercent = (spacing / 450) * 100;
     
-    const baseTop = hasHeader ? headerHeight + paddingPercent : paddingPercent;
-    const numGaps = numSections - 1;
-    const totalGapsH = Math.max(0, numGaps * spacingPercent);
-    const availableH = Math.max(1, 100 - baseTop - paddingPercent - totalGapsH);
+    const usableH = 100 - (paddingPercent * 2) - (hasHeader ? headerHeight : 0);
+    const totalGapH = Math.max(0, (numSections - 1) * spacingPercent);
+    const availableH = usableH - totalGapH;
     
     const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
-    let currentTop = baseTop;
+    let currentTop = paddingPercent + (hasHeader ? headerHeight : 0);
     const layout = [];
     for (let i = 0; i < numSections; i++) {
       const share = sectionSplits[i] || 50;
@@ -535,15 +544,14 @@ export default function CollageEditor() {
 
   const sectionLayoutsData = useMemo(() => {
     const data: Record<number, CellLayout[]> = {};
-    const usableW = Math.max(1, 450 - (outerPadding * 2));
-    const canvasPhysH = 450 / aspectRatio.ratio;
+    const usableW = 450 - (outerPadding * 2);
 
     sectionsLayout.forEach(section => {
-      const sectionImages = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
-      if (sectionImages.length === 0) return;
+      const sectionImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
+      if (sectionImgs.length === 0) return;
       
-      const sectionPhysH = (section.height / 100) * canvasPhysH;
-      data[section.id] = getMosaicLayout(sectionImages, usableW, sectionPhysH, spacing);
+      const sectionPhysH = (section.height / 100) * (450 / aspectRatio.ratio);
+      data[section.id] = getMosaicLayout(sectionImgs, usableW, sectionPhysH, spacing);
     });
     return data;
   }, [images, sectionsLayout, aspectRatio.ratio, spacing, outerPadding]);
@@ -628,9 +636,11 @@ export default function CollageEditor() {
       } else { ctx.fillStyle = bgColor; ctx.fillRect(0, 0, baseW, baseH); }
 
       const outerPad = outerPadding * exportScale;
-      const usableW = baseW - (outerPad * 2); const usableH = baseH - (outerPad * 2);
+      const usableW = baseW - (outerPad * 2); 
+      const usableH = baseH - (outerPad * 2);
+
       if (hasHeader) {
-        const hHeight = (headerHeight / 100) * usableH; let currentX = outerPad;
+        const hHeight = (headerHeight / 100) * baseH; let currentX = outerPad;
         for (const col of headerColumns) {
           const colW = (col.weight / 100) * usableW; const drawX = col.align === 'left' ? currentX + (10 * exportScale) : col.align === 'right' ? currentX + colW - (10 * exportScale) : currentX + (colW / 2);
           if (col.type === 'text' && col.content) { ctx.fillStyle = (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'white' : 'black'; ctx.font = `bold ${24 * exportScale}px sans-serif`; ctx.textAlign = col.align; ctx.textBaseline = 'middle'; ctx.fillText(col.content.toUpperCase(), drawX, outerPad + (hHeight / 2)); }
@@ -648,8 +658,9 @@ export default function CollageEditor() {
       for (const section of sectionsLayout) {
         const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
         if (sImgs.length === 0) continue;
-        const secW = usableW; const secH = (section.height / 100) * usableH; 
-        const secY = (section.top / 100) * usableH + outerPad; 
+        const secW = usableW; 
+        const secH = (section.height / 100) * baseH; 
+        const secY = (section.top / 100) * baseH; 
         const secX = outerPad;
         
         const layoutData = sectionLayoutsData[section.id] || [];
@@ -684,18 +695,18 @@ export default function CollageEditor() {
       <Separator />
       
       <div className="space-y-4">
-        <div className="flex items-center gap-2"><Frame className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Configuración de Bordes</h2></div>
+        <div className="flex items-center gap-2"><Frame className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ajustes de Mosaico</h2></div>
         <div className="space-y-3">
           <div className="space-y-1">
-             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Borde Exterior</Label><span className="text-[10px] font-bold">{outerPadding}px</span></div>
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.outerPadding}</Label><span className="text-[10px] font-bold">{outerPadding}px</span></div>
              <Slider value={[outerPadding]} onValueChange={v => setOuterPadding(v[0])} min={0} max={60} step={1} />
           </div>
           <div className="space-y-1">
-             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Separación entre fotos</Label><span className="text-[10px] font-bold">{spacing}px</span></div>
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.spacing}</Label><span className="text-[10px] font-bold">{spacing}px</span></div>
              <Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={60} step={1} />
           </div>
           <div className="space-y-1">
-             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Redondeo de esquinas</Label><span className="text-[10px] font-bold">{borderRadius}px</span></div>
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.rounding}</Label><span className="text-[10px] font-bold">{borderRadius}px</span></div>
              <Slider value={[borderRadius]} onValueChange={v => setBorderRadius(v[0])} min={0} max={60} step={1} />
           </div>
         </div>
@@ -842,7 +853,7 @@ export default function CollageEditor() {
           <div className="min-h-full flex flex-col items-center justify-center py-10 relative">
             <div ref={previewRef} className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0" style={{ width: 'min(90vw, 450px)', aspectRatio: `${aspectRatio.ratio}`, background: bgImageUrl ? 'none' : (activeGradient !== 'none' ? activeGradient : bgColor) }}>
               {bgImageUrl && <div className="absolute inset-0 z-0 pointer-events-none" style={{ backgroundImage: `url(${bgImageUrl})`, backgroundSize: bgImageMode === 'repeat' ? 'auto' : bgImageMode, backgroundRepeat: bgImageMode === 'repeat' ? 'repeat' : 'no-repeat', backgroundPosition: 'center' }} />}
-              <div className="absolute inset-0 z-10" style={{ padding: `${outerPadding}px` }}>
+              <div className="absolute inset-0 z-10" style={{ padding: `${outerPadding / 450 * 100}%` }}>
                 <div className="relative w-full h-full">
                   {hasHeader && !showConfig && (
                     <div className={cn("absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header", editMode === 'move-section' && "bg-primary/5 ring-1 ring-primary/20")} style={{ height: `${headerHeight}%` }}>
@@ -920,7 +931,13 @@ export default function CollageEditor() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label><div className="flex items-center gap-2 bg-muted/60 p-2 rounded-xl justify-between border border-border/50"><span className="text-[9px] font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-75" /></div></div>
-              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label><Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}<SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border"><SelectValue /></SelectTrigger><SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent></Select></div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
+                <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
+                  <SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border"><SelectValue /></SelectTrigger>
+                  <SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
           <DialogFooter className="shrink-0 pt-2">
@@ -948,3 +965,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+

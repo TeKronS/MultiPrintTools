@@ -88,6 +88,7 @@ export const translations = {
     solid: 'Solid',
     gradient: 'Gradient',
     spacing: 'Image Gap',
+    outerPadding: 'Outer Borders',
     addPhotos: 'Add Photos',
     clearSection: 'Clear Section',
     selectToEdit: 'Click a section to add images',
@@ -351,6 +352,7 @@ export const translations = {
     solid: 'Sólido',
     gradient: 'Degradado',
     spacing: 'Grosor de Línea',
+    outerPadding: 'Bordes Exteriores',
     addPhotos: 'Añadir Fotos',
     clearSection: 'Limpiar Sección',
     selectToEdit: 'Toca una sección para añadir imágenes',
@@ -430,7 +432,7 @@ export const translations = {
     splitTitle: 'Separar PDF',
     splitDesc: 'Extrae páginas específicas de un documento PDF en un nuevo archivo de forma rápida.',
     splitSubtitle: 'Separar Páginas de PDF',
-    pageRange: 'Rango de Páginas',
+    pageRange: 'Páginas',
     pageRangePlaceholder: 'Ej: 1, 3-5, 8',
     splitAction: 'Extraer Páginas',
     splitting: 'Extrayendo...',
@@ -455,7 +457,7 @@ export const translations = {
     copy: 'Copiar',
     copied: '¡Copiado!',
     clear: 'Limpiar',
-    characters: 'Characters',
+    characters: 'Caracteres',
     words: 'Palabras',
     // Sticker Sheet
     stickerSheetTitle: 'Plancha de Stickers',
@@ -531,5 +533,3 @@ export const translations = {
     contactButton: 'Ver Portafolio del Desarrollador'
   }
 };
-
-
