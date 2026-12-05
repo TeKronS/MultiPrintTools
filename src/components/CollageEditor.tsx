@@ -166,73 +166,61 @@ function getMosaicLayout(
 ): CellLayout[] {
   if (imgs.length === 0) return [];
   const MIN_SIZE = 70;
-  const results: CellLayout[] = new Array(imgs.length);
-
+  
+  // Calcular AR efectiva (incluyendo crop)
   const effectiveARs = imgs.map(img => (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100));
   
-  // Justified layout algorithm (Flickr-style rows)
-  const rows: number[][] = [[]];
-  const totalAR = effectiveARs.reduce((a, b) => a + b, 0);
-  const targetH = Math.max(MIN_SIZE, Math.sqrt((physW * physH) / totalAR) * 0.85);
+  // Heurística de agrupado balanceado
+  const sectionAR = physW / physH;
+  let numRows = Math.max(1, Math.round(Math.sqrt(imgs.length / sectionAR)));
+  if (imgs.length <= 3) numRows = (sectionAR < 0.7 && imgs.length >= 2) ? 2 : 1;
 
-  let currentRowWidth = 0;
-  let currentRowIdx = 0;
-
-  effectiveARs.forEach((ar, idx) => {
-    const imgW = targetH * ar;
-    const gap = rows[currentRowIdx].length > 0 ? spacing : 0;
-    
-    if (currentRowWidth + gap + imgW > physW + spacing * 2 && rows[currentRowIdx].length > 0) {
-      currentRowIdx++;
-      rows[currentRowIdx] = [idx];
-      currentRowWidth = imgW;
-    } else {
-      rows[currentRowIdx].push(idx);
-      currentRowWidth += gap + imgW;
-    }
-  });
-
-  const rowLayouts: { h: number, indices: number[] }[] = [];
-  rows.forEach((rowIndices, rIdx) => {
-    const rowSumAR = rowIndices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
-    let h = (physW - (rowIndices.length - 1) * spacing) / rowSumAR;
-    
-    // Si es la última fila y es muy pequeña, mantenemos altura promedio
-    if (rIdx === rows.length - 1 && rows.length > 1) {
-      const prevH = rowLayouts[rIdx - 1].h;
-      if (h > prevH * 1.5) h = prevH;
-    } else if (rows.length === 1) {
-      h = Math.min(h, physH);
-    }
-    rowLayouts.push({ h, indices: rowIndices });
-  });
-
-  const totalRowsHeight = rowLayouts.reduce((sum, row) => sum + row.h, 0) + (rows.length - 1) * spacing;
-  let globalScale = 1;
-  if (totalRowsHeight > physH) {
-    globalScale = physH / totalRowsHeight;
+  const rows: number[][] = [];
+  const itemsPerRow = Math.ceil(imgs.length / numRows);
+  for (let i = 0; i < numRows; i++) {
+    const start = i * itemsPerRow;
+    const end = Math.min(start + itemsPerRow, imgs.length);
+    if (start < end) rows.push(Array.from({ length: end - start }, (_, k) => start + k));
   }
 
-  const finalBlockH = totalRowsHeight * globalScale;
-  let startY = (physH - finalBlockH) / 2;
+  const results: CellLayout[] = new Array(imgs.length);
+  const rowLayouts = rows.map(indices => {
+    const rowSumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
+    // Altura ideal para que las imágenes quepan en physW con space-evenly (N+1 espacios)
+    let h = (physW - (indices.length + 1) * spacing) / rowSumAR;
+    // Respetar tamaño mínimo
+    h = Math.max(h, MIN_SIZE / Math.min(...indices.map(idx => effectiveARs[idx])));
+    return { h, indices, sumAR: rowSumAR };
+  });
+
+  const totalBlockHeight = rowLayouts.reduce((sum, r) => sum + r.h, 0) + (rowLayouts.length - 1) * spacing;
+  let globalScale = 1;
+  if (totalBlockHeight > physH) {
+    globalScale = physH / totalBlockHeight;
+  }
+
+  const finalBlockH = totalBlockHeight * globalScale;
+  let currentY = (physH - finalBlockH) / 2;
 
   rowLayouts.forEach(row => {
     const rowH = row.h * globalScale;
-    const rowSumAR = row.indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
-    const rowW = (rowSumAR * row.h * globalScale) + (row.indices.length - 1) * spacing * globalScale;
-    let currentX = (physW - rowW) / 2;
-
+    const n = row.indices.length;
+    const rowImgsW = row.sumAR * rowH;
+    // Reparto horizontal space-evenly
+    const actualGapW = (physW - rowImgsW) / (n + 1);
+    
+    let currentX = actualGapW;
     row.indices.forEach(idx => {
-      const imgW = effectiveARs[idx] * row.h * globalScale;
+      const imgW = effectiveARs[idx] * rowH;
       results[idx] = {
         x: (currentX / physW) * 100,
-        y: (startY / physH) * 100,
+        y: (currentY / physH) * 100,
         w: (imgW / physW) * 100,
         h: (rowH / physH) * 100
       };
-      currentX += imgW + spacing * globalScale;
+      currentX += imgW + actualGapW;
     });
-    startY += rowH + spacing * globalScale;
+    currentY += rowH + spacing * globalScale;
   });
 
   return results;
@@ -455,7 +443,9 @@ export default function CollageEditor() {
     setMounted(true);
     const savedLang = localStorage.getItem('pref-lang') as Language;
     if (savedLang === 'en' || savedLang === 'es') setLang(savedLang);
-    return () => images.forEach(img => URL.revokeObjectURL(img.url));
+    return () => {
+      images.forEach(img => URL.revokeObjectURL(img.url));
+    };
   }, []);
 
   useEffect(() => {
@@ -522,7 +512,8 @@ export default function CollageEditor() {
 
   const sectionsLayout = useMemo(() => {
     const canvasPhysH = 450 / aspectRatio.ratio;
-    const spacingPercent = (spacing / canvasPhysH) * 100;
+    const spacingScale = spacing / 450;
+    const spacingPercent = spacingScale * 100;
     const paddingPercent = (outerPadding / canvasPhysH) * 100;
     
     const baseTop = hasHeader ? headerHeight + paddingPercent : paddingPercent;
@@ -929,7 +920,7 @@ export default function CollageEditor() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label><div className="flex items-center gap-2 bg-muted/60 p-2 rounded-xl justify-between border border-border/50"><span className="text-[9px] font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-75" /></div></div>
-              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label><Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}><SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border"><SelectValue /></SelectTrigger><SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent></Select></div>
+              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label><Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}<SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border"><SelectValue /></SelectTrigger><SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent></Select></div>
             </div>
           </div>
           <DialogFooter className="shrink-0 pt-2">
@@ -957,4 +948,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
