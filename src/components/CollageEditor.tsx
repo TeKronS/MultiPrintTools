@@ -162,7 +162,7 @@ const generateThumbnail = (file: File): Promise<string> => {
 
 /**
  * Motor de Mosaico Justificado Progresivo.
- * Organiza imágenes en filas equilibradas evitando saltos bruscos y aprovechando el área física.
+ * Organiza imágenes en filas equilibradas basándose en la relación de aspecto de la sección.
  */
 function getMosaicLayout(
   imgs: CollageImage[], 
@@ -172,28 +172,22 @@ function getMosaicLayout(
 ): CellLayout[] {
   if (imgs.length === 0) return [];
 
-  // Calcular AR efectiva (incluyendo crop)
   const effectiveARs = imgs.map(img => (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100));
-  
   const sectionAR = physW / physH;
   
-  // Lógica progresiva para determinar el número de filas
+  // Determinación dinámica de filas para evitar el efecto de escalera o amontonamiento
   let numRows = 1;
   if (imgs.length >= 2) {
     if (sectionAR < 0.8) {
-      // Sección muy vertical: Permitir hasta 3 filas temprano
       numRows = Math.min(imgs.length, 3);
     } else if (sectionAR < 1.4) {
-      // Sección cuadrada o levemente horizontal: 2 filas es el punto dulce para 4-5 fotos
       if (imgs.length >= 4) numRows = 2;
       if (imgs.length >= 7) numRows = 3;
     } else {
-      // Sección muy horizontal: Priorizar 1 fila larga, o 2 filas solo si hay muchas fotos
       if (imgs.length >= 6) numRows = 2;
     }
   }
 
-  // Dividir los índices en filas lo más equilibradas posible
   const rows: number[][] = [];
   const itemsPerRow = Math.ceil(imgs.length / numRows);
   for (let i = 0; i < numRows; i++) {
@@ -202,10 +196,7 @@ function getMosaicLayout(
     if (start < end) rows.push(Array.from({ length: end - start }, (_, k) => start + k));
   }
 
-  // Ajustar numRows real (por si quedaron filas vacías)
   const actualNumRows = rows.length;
-
-  // Calcular altura ideal de cada fila para que llene physW
   const rowHeights = rows.map(indices => {
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
     const usableW = physW - (indices.length - 1) * spacing;
@@ -213,8 +204,6 @@ function getMosaicLayout(
   });
 
   const totalBlockH = rowHeights.reduce((s, h) => s + h, 0) + (actualNumRows - 1) * spacing;
-  
-  // Escala de seguridad para no desbordar physH
   let scale = 1;
   if (totalBlockH > physH) scale = physH / totalBlockH;
 
@@ -228,7 +217,7 @@ function getMosaicLayout(
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
     const totalImgsW = sumAR * rowH;
     
-    // Reparto horizontal space-evenly
+    // Reparto horizontal equilibrado (space-evenly)
     const totalGapW = physW - totalImgsW;
     const gap = totalGapW / (indices.length + 1);
     
