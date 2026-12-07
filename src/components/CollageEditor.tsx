@@ -34,7 +34,6 @@ import {
   Frame,
   Image as BgImageIcon,
   Crop,
-  GripHorizontal,
   Maximize
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -141,7 +140,7 @@ const GRADIENTS = [
 ];
 
 const MIN_SIZE = 70; 
-const LONG_PRESS_DURATION = 1200;
+const LONG_PRESS_DURATION = 800;
 
 const generateThumbnail = (file: File): Promise<string> => {
   return new Promise((resolve) => {
@@ -175,12 +174,14 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   
   const sectionAR = physW / physH;
   let numRows = 1;
+  
+  // Decidir número de filas progresivamente
   if (imgs.length >= 2) {
-    if (sectionAR < 0.8) numRows = Math.min(imgs.length, 3);
-    else if (sectionAR < 1.4) numRows = Math.ceil(imgs.length / 2);
-    else numRows = Math.ceil(imgs.length / 3);
+    if (sectionAR < 0.6) numRows = Math.min(imgs.length, 3);
+    else if (sectionAR < 1.1) numRows = Math.min(imgs.length, 2);
+    else if (imgs.length >= 6) numRows = 3;
+    else if (imgs.length >= 4) numRows = 2;
   }
-  numRows = Math.max(1, Math.min(numRows, 3, imgs.length));
 
   const rows: number[][] = [];
   const itemsPerRow = Math.ceil(imgs.length / numRows);
@@ -207,9 +208,9 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
     const rowH = rowHeights[rowIndex] * scale;
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
     const totalImgsW = sumAR * rowH;
-    const totalGapW = physW - totalImgsW - (indices.length - 1) * spacing;
+    const totalGapW = physW - totalImgsW;
     
-    // Reparto space-evenly: espacio lateral y entre fotos es igual
+    // Space-evenly horizontal
     const gap = totalGapW / (indices.length + 1);
     
     let currentX = gap;
@@ -221,7 +222,7 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
         w: (imgW / physW) * 100,
         h: (rowH / physH) * 100
       };
-      currentX += imgW + gap + spacing;
+      currentX += imgW + gap;
     });
     currentY += rowH + spacing;
   });
@@ -441,6 +442,7 @@ export default function CollageEditor() {
   const [isDraggingHeaderHeightSplitter, setIsDraggingHeaderHeightSplitter] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
+  const [insertionIndex, setInsertionIndex] = useState<number | null>(null);
 
   const [menuImageId, setMenuImageId] = useState<string | null>(null);
   const [longPressActive, setLongPressActive] = useState<string | null>(null);
@@ -559,15 +561,33 @@ export default function CollageEditor() {
     setEditMode('move-image'); 
   };
 
-  const handleImageDrop = (sectionId: number) => {
+  const handleImageDrop = (targetSectionId: number, targetIdx: number | null) => {
     if (draggedImageId) {
       setImages(prev => {
         const draggedImg = prev.find(img => img.id === draggedImageId);
         if (!draggedImg) return prev;
-        let newImages = prev.filter(img => img.id !== draggedImageId);
-        return [...newImages, { ...draggedImg, sectionId: sectionId, order: Date.now() }];
+        
+        let otherImages = prev.filter(img => img.id !== draggedImageId);
+        let sectionImages = otherImages.filter(img => img.sectionId === targetSectionId).sort((a,b) => a.order - b.order);
+        
+        if (targetIdx !== null && targetIdx < sectionImages.length) {
+          sectionImages.splice(targetIdx, 0, { ...draggedImg, sectionId: targetSectionId });
+        } else {
+          sectionImages.push({ ...draggedImg, sectionId: targetSectionId });
+        }
+        
+        // Re-mapear el campo order
+        sectionImages.forEach((img, i) => img.order = i);
+        
+        const finalImages = [
+          ...otherImages.filter(img => img.sectionId !== targetSectionId),
+          ...sectionImages
+        ];
+        
+        return finalImages;
       });
       setDraggedImageId(null);
+      setInsertionIndex(null);
       setEditMode('none');
     }
   };
@@ -578,16 +598,14 @@ export default function CollageEditor() {
     setIsDraggingHeaderHeightSplitter(false); 
     
     if (draggedImageId) {
-      // Al soltar tras arrastre, buscar sección destino
-      handleImageDrop(activeSection);
+      handleImageDrop(activeSection, insertionIndex);
     }
     
     setLongPressActive(null);
     if (longPressTimer.current) clearInterval(longPressTimer.current);
-  }, [draggedImageId, activeSection]);
+  }, [draggedImageId, activeSection, insertionIndex]);
 
   const handleGlobalMove = useCallback((clientX: number, clientY: number) => {
-    // Si estamos en medio de una pulsación larga y nos movemos más de 10px, cancelamos
     if (longPressActive && longPressStartPos.current) {
       const dx = Math.abs(clientX - longPressStartPos.current.x);
       const dy = Math.abs(clientY - longPressStartPos.current.y);
@@ -603,7 +621,6 @@ export default function CollageEditor() {
     if (!previewRef.current) return;
     const rect = previewRef.current.getBoundingClientRect();
 
-    // Lógica de cambio de altura (secciones)
     if (isDraggingHeaderHeightSplitter) { 
       setHeaderHeight(Math.max(5, Math.min(40, ((clientY - rect.top) / rect.height) * 100))); 
       return; 
@@ -627,19 +644,40 @@ export default function CollageEditor() {
       return;
     }
 
-    // Lógica de resaltado de sección durante ARRASTRE
     if (draggedImageId) {
       const yPercent = ((clientY - rect.top) / rect.height) * 100;
+      const xPercent = ((clientX - rect.left) / rect.width) * 100;
+      
       const targetSec = sectionsLayout.find(s => {
         const sTop = s.top;
         const sBottom = s.top + s.height;
         return yPercent >= sTop && yPercent <= sBottom;
       });
-      if (targetSec && targetSec.id !== activeSection) {
-        setActiveSection(targetSec.id);
+
+      if (targetSec) {
+        if (targetSec.id !== activeSection) setActiveSection(targetSec.id);
+        
+        // Detectar índice de inserción dentro de la sección
+        const layoutData = sectionLayoutsData[targetSec.id] || [];
+        const sectionImgs = images.filter(img => img.sectionId === targetSec.id).sort((a,b) => a.order - b.order);
+        
+        let bestIdx = sectionImgs.length;
+        let minDist = Infinity;
+        
+        layoutData.forEach((cell, idx) => {
+          const cellCenterX = cell.x + cell.w / 2;
+          const cellCenterY = cell.y + cell.h / 2;
+          const dist = Math.sqrt(Math.pow(xPercent - cellCenterX, 2) + Math.pow((yPercent - targetSec.top) * (100 / targetSec.height) - cellCenterY, 2));
+          if (dist < minDist) {
+            minDist = dist;
+            bestIdx = idx;
+          }
+        });
+        
+        setInsertionIndex(bestIdx);
       }
     }
-  }, [longPressActive, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns, draggedImageId, activeSection]);
+  }, [longPressActive, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns, draggedImageId, activeSection, images, sectionLayoutsData]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent | TouchEvent) => {
@@ -660,23 +698,19 @@ export default function CollageEditor() {
   }, [handleGlobalMove, handleGlobalMouseUp]);
 
   const handlePointerDown = (e: React.PointerEvent, id: string) => {
-    // Solo actuamos si no hay un arrastre ya activo
     if (draggedImageId) return;
 
-    // Reiniciar estados de toque
-    setMenuImageId(null);
     longPressStartPos.current = { x: e.clientX, y: e.clientY };
     setLongPressActive(id);
     setLongPressProgress(0);
     
     const startTime = Date.now();
-    const duration = LONG_PRESS_DURATION; 
     
     if (longPressTimer.current) clearInterval(longPressTimer.current);
 
     longPressTimer.current = setInterval(() => {
       const elapsed = Date.now() - startTime;
-      const progress = Math.min(100, (elapsed / duration) * 100);
+      const progress = Math.min(100, (elapsed / LONG_PRESS_DURATION) * 100);
       setLongPressProgress(progress);
       
       if (progress >= 100) {
@@ -686,17 +720,15 @@ export default function CollageEditor() {
         setLongPressActive(null);
         setLongPressProgress(0);
       }
-    }, 40);
+    }, 30);
   };
 
   const handlePointerUp = (e: React.PointerEvent, id: string) => {
-    // Si soltamos antes de completar la pulsación larga, abrimos el menú
     if (longPressTimer.current) {
       clearInterval(longPressTimer.current);
       longPressTimer.current = null;
       
       if (longPressActive === id && longPressProgress < 95) {
-        // Solo abrir si no hubo mucho movimiento
         const dx = Math.abs(e.clientX - longPressStartPos.current!.x);
         const dy = Math.abs(e.clientY - longPressStartPos.current!.y);
         if (dx < 10 && dy < 10) {
@@ -963,7 +995,7 @@ export default function CollageEditor() {
               <div className="absolute inset-0 z-10">
                 <div className="relative w-full h-full">
                   {hasHeader && !showConfig && (
-                    <div className={cn("absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header", (editMode === 'move-section' || true) && "bg-primary/5 ring-1 ring-primary/20")} style={{ height: `${headerHeight}%`, top: `${outerPadding/4.5}%`, left: `${outerPadding/4.5}%`, width: `${100 - (outerPadding*2)/4.5}%` }}>
+                    <div className={cn("absolute top-0 left-0 w-full flex items-center px-0 overflow-hidden z-30 group/header", "bg-primary/5 ring-1 ring-primary/20")} style={{ height: `${headerHeight}%`, top: `${outerPadding/4.5}%`, left: `${outerPadding/4.5}%`, width: `${100 - (outerPadding*2)/4.5}%` }}>
                       {headerColumns.map((col, idx) => (
                         <div key={col.id} className={cn("h-full flex items-center px-4 relative group/col", isDraggingHeaderColSplitter === idx && "bg-primary/10", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
                           {col.type === 'text' ? <span className={cn("text-[11px] font-black uppercase tracking-widest leading-none", (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'text-white' : 'text-foreground')}>{col.content}</span> :
@@ -973,7 +1005,7 @@ export default function CollageEditor() {
                           )}
                         </div>
                       ))}
-                      <div className="absolute bottom-[-12px] left-0 w-full h-6 flex items-center justify-center cursor-ns-resize z-50 group/hsplit touch-none" onMouseDown={(e) => { e.preventDefault(); setIsDraggingHeaderHeightSplitter(true); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}>
+                      <div className="absolute bottom-[-12px] left-0 w-full h-6 flex items-center justify-center cursor-ns-resize z-50 group/hsplit touch-none" style={{ touchAction: 'none' }} onMouseDown={(e) => { e.preventDefault(); setIsDraggingHeaderHeightSplitter(true); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}>
                         <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/hsplit:bg-primary/60 transition-all shadow-sm", isDraggingHeaderHeightSplitter && "bg-primary w-20 h-2 shadow-lg")} />
                       </div>
                     </div>
@@ -1007,53 +1039,64 @@ export default function CollageEditor() {
                           <div className="w-full h-full relative overflow-hidden">
                             {sImgs.map((img, i) => {
                               const cell = layoutData[i]; if (!cell) return null;
+                              
+                              // Indicador de inserción visual
+                              const isInsertionPoint = isHovered && insertionIndex === i;
+
                               return (
-                                <Popover key={img.id} open={menuImageId === img.id} onOpenChange={(open) => !open && setMenuImageId(null)}>
-                                  <PopoverTrigger asChild>
+                                <div key={img.id} className="contents">
+                                  {isInsertionPoint && (
                                     <div 
-                                      className={cn(
-                                        "absolute overflow-hidden group/img select-none transition-all duration-150", 
-                                        draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] z-50",
-                                        "cursor-pointer"
-                                      )} 
-                                      style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
-                                      onPointerDown={(e) => handlePointerDown(e, img.id)}
-                                      onPointerUp={(e) => handlePointerUp(e, img.id)}
-                                    >
-                                      <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
-                                        <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / img.crop.width) * 100}%`, height: `${(100 / img.crop.height) * 100}%`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} />
-                                        
-                                        {longPressActive === img.id && (
-                                          <div className="absolute inset-0 bg-primary/20 flex items-center justify-center z-50 pointer-events-none">
-                                            <div className="w-10 h-10 relative">
-                                               <svg className="w-full h-full -rotate-90">
-                                                 <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="4" fill="transparent" className="text-white/20" />
-                                                 <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="4" fill="transparent" strokeDasharray="100.5" strokeDashoffset={100.5 - (100.5 * longPressProgress) / 100} className="text-primary" />
-                                               </svg>
+                                      className="absolute bg-primary/40 z-[49] animate-pulse border-2 border-primary rounded-xl"
+                                      style={{ left: `${cell.x - 1}%`, top: `${cell.y}%`, width: '2%', height: `${cell.h}%` }}
+                                    />
+                                  )}
+                                  <Popover open={menuImageId === img.id} onOpenChange={(open) => !open && setMenuImageId(null)}>
+                                    <PopoverTrigger asChild>
+                                      <div 
+                                        className={cn(
+                                          "absolute overflow-hidden group/img select-none transition-all duration-150", 
+                                          draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] z-50",
+                                          "cursor-pointer"
+                                        )} 
+                                        style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
+                                        onPointerDown={(e) => handlePointerDown(e, img.id)}
+                                        onPointerUp={(e) => handlePointerUp(e, img.id)}
+                                      >
+                                        <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
+                                          <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / img.crop.width) * 100}%`, height: `${(100 / img.crop.height) * 100}%`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} />
+                                          
+                                          {longPressActive === img.id && (
+                                            <div className="absolute inset-0 bg-primary/20 flex items-center justify-center z-50 pointer-events-none">
+                                              <div className="w-10 h-10 relative">
+                                                 <svg className="w-full h-full -rotate-90">
+                                                   <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="4" fill="transparent" className="text-white/20" />
+                                                   <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="4" fill="transparent" strokeDasharray="100.5" strokeDashoffset={100.5 - (100.5 * longPressProgress) / 100} className="text-primary" />
+                                                 </svg>
+                                              </div>
                                             </div>
-                                          </div>
-                                        )}
+                                          )}
+                                        </div>
                                       </div>
-                                    </div>
-                                  </PopoverTrigger>
-                                  <PopoverContent className="w-44 p-1.5 flex flex-col gap-1 rounded-2xl shadow-2xl border-2 z-[200]">
-                                    <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => { setAdjustingImageId(img.id); setMenuImageId(null); }}>
-                                      <Crop className="h-4 w-4 text-primary"/> Recortar
-                                    </Button>
-                                    <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => setMenuImageId(null)}>
-                                      <Maximize className="h-4 w-4 text-indigo-500"/> Ajustar Tamaño
-                                    </Button>
-                                    <Separator className="my-1" />
-                                    <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl" onClick={() => { removeImage(img.id); setMenuImageId(null); }}>
-                                      <Trash2 className="h-4 w-4"/> Eliminar
-                                    </Button>
-                                  </PopoverContent>
-                                </Popover>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-44 p-1.5 flex flex-col gap-1 rounded-2xl shadow-2xl border-2 z-[200]">
+                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => { setAdjustingImageId(img.id); setMenuImageId(null); }}>
+                                        <Crop className="h-4 w-4 text-primary"/> Recortar
+                                      </Button>
+                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => setMenuImageId(null)}>
+                                        <Maximize className="h-4 w-4 text-indigo-500"/> Ajustar Tamaño
+                                      </Button>
+                                      <Separator className="my-1" />
+                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl" onClick={() => { removeImage(img.id); setMenuImageId(null); }}>
+                                        <Trash2 className="h-4 w-4"/> Eliminar
+                                      </Button>
+                                    </PopoverContent>
+                                  </Popover>
+                                </div>
                               );
                             })}
                           </div>}
                         
-                        {/* Botón de añadir solo visible si no estamos arrastrando */}
                         {!draggedImageId && !showConfig && (
                           <div className="absolute bottom-3 right-3 flex gap-2 z-40 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Button 
@@ -1070,6 +1113,7 @@ export default function CollageEditor() {
                         {!showConfig && (
                           <div 
                             className="absolute bottom-[-12px] left-1/2 -translate-x-1/2 w-32 h-6 flex items-center justify-center cursor-ns-resize z-[48] group/splitter touch-none" 
+                            style={{ touchAction: 'none' }}
                             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingSplitter(sectionsLayout.indexOf(section)); }} 
                             onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(sectionsLayout.indexOf(section)); }}
                           >
@@ -1154,4 +1198,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
