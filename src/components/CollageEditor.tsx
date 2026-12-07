@@ -33,7 +33,8 @@ import {
   RotateCcw,
   Frame,
   Image as BgImageIcon,
-  Crop
+  Crop,
+  GripHorizontal
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
@@ -73,6 +74,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { 
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -133,7 +139,7 @@ const GRADIENTS = [
   { name: 'Luxury', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
 ];
 
-const MIN_SIZE = 70; // Tamaño mínimo de legibilidad en escala virtual de 450px
+const MIN_SIZE = 70; 
 
 const generateThumbnail = (file: File): Promise<string> => {
   return new Promise((resolve) => {
@@ -160,27 +166,15 @@ const generateThumbnail = (file: File): Promise<string> => {
   });
 };
 
-/**
- * Motor de Mosaico Justificado Progresivo.
- * Organiza imágenes en filas equilibradas basándose en la relación de aspecto de la sección.
- */
-function getMosaicLayout(
-  imgs: CollageImage[], 
-  physW: number, 
-  physH: number, 
-  spacing: number
-): CellLayout[] {
+function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spacing: number): CellLayout[] {
   if (imgs.length === 0) return [];
-
   const effectiveARs = imgs.map(img => (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100));
   const sectionAR = physW / physH;
   
-  // Determinación dinámica de filas para evitar el efecto de escalera o amontonamiento
   let numRows = 1;
   if (imgs.length >= 2) {
-    if (sectionAR < 0.8) {
-      numRows = Math.min(imgs.length, 3);
-    } else if (sectionAR < 1.4) {
+    if (sectionAR < 0.8) numRows = Math.min(imgs.length, 3);
+    else if (sectionAR < 1.4) {
       if (imgs.length >= 4) numRows = 2;
       if (imgs.length >= 7) numRows = 3;
     } else {
@@ -217,7 +211,6 @@ function getMosaicLayout(
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
     const totalImgsW = sumAR * rowH;
     
-    // Reparto horizontal equilibrado (space-evenly)
     const totalGapW = physW - totalImgsW;
     const gap = totalGapW / (indices.length + 1);
     
@@ -451,6 +444,13 @@ export default function CollageEditor() {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
 
+  // Estados para Gestos Inteligentes
+  const [menuImageId, setMenuImageId] = useState<string | null>(null);
+  const [longPressActive, setLongPressActive] = useState<string | null>(null);
+  const [longPressProgress, setLongPressProgress] = useState(0);
+  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const longPressStartPos = useRef<{x: number, y: number} | null>(null);
+
   useEffect(() => {
     setMounted(true);
     const savedLang = localStorage.getItem('pref-lang') as Language;
@@ -522,7 +522,6 @@ export default function CollageEditor() {
     setImages(prev => prev.map(img => img.id === id ? { ...img, crop: { ...img.crop, ...updates } } : img));
   }, []);
 
-  // Layout de secciones con dimensiones físicas en píxeles para precisión absoluta
   const sectionsLayout = useMemo(() => {
     const canvasW = 450;
     const canvasH = 450 / aspectRatio.ratio;
@@ -558,34 +557,60 @@ export default function CollageEditor() {
     return data;
   }, [images, sectionsLayout, spacing, outerPadding]);
 
-  const handleImageDragStart = (e: React.DragEvent, id: string) => { setDraggedImageId(id); };
-  const handleImageDrop = (e: React.DragEvent, sectionId: number) => {
-    e.preventDefault(); if (draggedImageId && editMode === 'move-image') {
+  const handleImageDragStart = (id: string) => { 
+    setDraggedImageId(id); 
+    setEditMode('move-image'); 
+  };
+
+  const handleImageDrop = (sectionId: number) => {
+    if (draggedImageId) {
       setImages(prev => {
         const draggedImg = prev.find(img => img.id === draggedImageId);
         if (!draggedImg) return prev;
         let newImages = prev.filter(img => img.id !== draggedImageId);
         return [...newImages, { ...draggedImg, sectionId: sectionId, order: Date.now() }];
       });
+      setDraggedImageId(null);
+      setEditMode('none');
     }
   };
 
   const handleGlobalMouseUp = useCallback(() => {
-    setIsDraggingSplitter(null); setIsDraggingHeaderColSplitter(null);
-    setIsDraggingHeaderHeightSplitter(false); setDraggedImageId(null);
+    setIsDraggingSplitter(null); 
+    setIsDraggingHeaderColSplitter(null);
+    setIsDraggingHeaderHeightSplitter(false); 
+    setDraggedImageId(null);
+    setEditMode('none');
+    setLongPressActive(null);
+    if (longPressTimer.current) clearInterval(longPressTimer.current);
   }, []);
 
   const handleGlobalMove = useCallback((clientX: number, clientY: number) => {
-    if (!previewRef.current || editMode !== 'move-section') return;
+    // Cancelar long press si el usuario mueve el dedo (scroll)
+    if (longPressActive && longPressStartPos.current) {
+      const dx = Math.abs(clientX - longPressStartPos.current.x);
+      const dy = Math.abs(clientY - longPressStartPos.current.y);
+      if (dx > 10 || dy > 10) {
+        setLongPressActive(null);
+        if (longPressTimer.current) clearInterval(longPressTimer.current);
+      }
+    }
+
+    if (!previewRef.current) return;
     const rect = previewRef.current.getBoundingClientRect();
-    if (isDraggingHeaderHeightSplitter) { setHeaderHeight(Math.max(5, Math.min(40, ((clientY - rect.top) / rect.height) * 100))); return; }
+
+    if (isDraggingHeaderHeightSplitter) { 
+      setHeaderHeight(Math.max(5, Math.min(40, ((clientY - rect.top) / rect.height) * 100))); 
+      return; 
+    }
     if (isDraggingSplitter !== null) {
       const mouseYPercent = ((clientY - rect.top) / rect.height) * 100;
       const s1 = sectionsLayout[isDraggingSplitter]; const s2 = sectionsLayout[isDraggingSplitter + 1];
       const relativeY = Math.max(0.1, Math.min(0.9, (mouseYPercent - s1.top) / (s1.height + s2.height)));
       const totalShares = sectionSplits[isDraggingSplitter] + sectionSplits[isDraggingSplitter + 1];
       const newSplits = [...sectionSplits]; newSplits[isDraggingSplitter] = totalShares * relativeY;
-      newSplits[isDraggingSplitter + 1] = totalShares * (1 - relativeY); setSectionSplits(newSplits); return;
+      newSplits[isDraggingSplitter + 1] = totalShares * (1 - relativeY); setSectionSplits(newSplits); 
+      return;
     }
     if (isDraggingHeaderColSplitter !== null) {
       const mouseXPercent = ((clientX - rect.left) / rect.width) * 100;
@@ -593,9 +618,10 @@ export default function CollageEditor() {
       const col1 = headerColumns[isDraggingHeaderColSplitter]; const col2 = headerColumns[isDraggingHeaderColSplitter + 1];
       const totalW = col1.weight + col2.weight; const newW1 = Math.max(5, Math.min(totalW - 5, mouseXPercent - cum));
       const newCols = [...headerColumns]; newCols[isDraggingHeaderColSplitter] = { ...col1, weight: newW1 };
-      newCols[isDraggingHeaderColSplitter + 1] = { ...col2, weight: totalW - newW1 }; setHeaderColumns(newCols); return;
+      newCols[isDraggingHeaderColSplitter + 1] = { ...col2, weight: totalW - newW1 }; setHeaderColumns(newCols); 
+      return;
     }
-  }, [isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns, editMode]);
+  }, [longPressActive, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent | TouchEvent) => {
@@ -603,12 +629,53 @@ export default function CollageEditor() {
       const y = 'touches' in e ? e.touches[0].clientY : e.clientY;
       handleGlobalMove(x, y);
     };
-    if (draggedImageId || isDraggingSplitter !== null || isDraggingHeaderColSplitter !== null || isDraggingHeaderHeightSplitter) {
-      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', handleGlobalMouseUp);
-      window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('touchend', handleGlobalMouseUp);
-      return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', handleGlobalMouseUp); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', handleGlobalMouseUp); };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', handleGlobalMouseUp);
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', handleGlobalMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', handleGlobalMouseUp);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', handleGlobalMouseUp);
+    };
+  }, [handleGlobalMove, handleGlobalMouseUp]);
+
+  // Manejo de Toque y Pulsación Larga
+  const handlePointerDown = (e: React.PointerEvent, id: string) => {
+    setMenuImageId(null);
+    longPressStartPos.current = { x: e.clientX, y: e.clientY };
+    setLongPressActive(id);
+    setLongPressProgress(0);
+    
+    const startTime = Date.now();
+    const duration = 1500; 
+    
+    const interval = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(100, (elapsed / duration) * 100);
+      setLongPressProgress(progress);
+      
+      if (progress >= 100) {
+        clearInterval(interval);
+        handleImageDragStart(id);
+        setLongPressActive(null);
+      }
+    }, 50);
+    
+    longPressTimer.current = interval;
+  };
+
+  const handlePointerUp = (e: React.PointerEvent, id: string) => {
+    if (longPressTimer.current) {
+      clearInterval(longPressTimer.current);
+      if (longPressActive === id && longPressProgress < 90) {
+        setMenuImageId(id);
+      }
     }
-  }, [draggedImageId, isDraggingSplitter, isDraggingHeaderColSplitter, isDraggingHeaderHeightSplitter, handleGlobalMove, handleGlobalMouseUp]);
+    setLongPressActive(null);
+    setLongPressProgress(0);
+  };
 
   const handleExport = async () => {
     if (images.length === 0 && !hasHeader) return;
@@ -875,30 +942,81 @@ export default function CollageEditor() {
                           )}
                         </div>
                       ))}
-                      {editMode === 'move-section' && <div className="absolute bottom-0 left-0 w-full h-6 translate-y-1/2 cursor-ns-resize z-50 flex items-center justify-center group/hsplit touch-none" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}><div className={cn("w-16 h-1.5 bg-primary/40 group-hover/hsplit:bg-primary rounded-full shadow-lg", isDraggingHeaderHeightSplitter && "bg-primary w-full")} /></div>}
+                      {/* Manejador de Altura Cabecera Persistente */}
+                      <div className="absolute bottom-[-12px] left-0 w-full h-6 flex items-center justify-center cursor-ns-resize z-50 group/hsplit touch-none" onMouseDown={(e) => { e.preventDefault(); setIsDraggingHeaderHeightSplitter(true); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderHeightSplitter(true); }}>
+                        <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/hsplit:bg-primary/60 transition-all shadow-sm", isDraggingHeaderHeightSplitter && "bg-primary w-20 h-2 shadow-lg")} />
+                      </div>
                     </div>
                   )}
                   {sectionsLayout.map((section, idx) => {
                     const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const layoutData = sectionLayoutsData[section.id] || [];
                     return (
-                      <div key={section.id} className={cn("absolute transition-all duration-150 cursor-pointer group", editMode === 'move-section' && "bg-primary/[0.02] border border-primary/20")} style={{ top: `${section.top}%`, height: `${section.height}%`, left: `${outerPadding/4.5}%`, width: `${100 - (outerPadding*2)/4.5}%` }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleImageDrop(e, section.id)} onClick={() => setActiveSection(section.id)}>
+                      <div key={section.id} className={cn("absolute transition-all duration-150 cursor-pointer group", draggedImageId && "hover:bg-primary/5")} style={{ top: `${section.top}%`, height: `${section.height}%`, left: `${outerPadding/4.5}%`, width: `${100 - (outerPadding*2)/4.5}%` }} onDragOver={(e) => e.preventDefault()} onDrop={() => handleImageDrop(section.id)} onClick={() => setActiveSection(section.id)}>
+                        {/* Guía Visual de Destino */}
+                        {draggedImageId && activeSection === section.id && (
+                          <div className="absolute inset-0 bg-primary/10 border-4 border-dashed border-primary/40 rounded-2xl animate-pulse flex items-center justify-center pointer-events-none">
+                            <Plus className="h-8 w-8 text-primary/40" />
+                          </div>
+                        )}
+                        
                         {sImgs.length === 0 ? <div className="w-full h-full flex flex-col items-center justify-center gap-2 animate-pulse"><PlusCircle className="h-8 w-8 text-muted-foreground/40" /><span className="text-[8px] font-black uppercase text-muted-foreground/40 tracking-widest">{t.selectToEdit}</span></div> :
                           <div className="w-full h-full relative overflow-hidden">
                             {sImgs.map((img, i) => {
                               const cell = layoutData[i]; if (!cell) return null;
                               return (
-                                <div key={img.id} draggable={editMode === 'move-image'} onDragStart={(e) => handleImageDragStart(e, img.id)} onDragEnd={handleGlobalMouseUp} className={cn("absolute overflow-hidden group/img select-none transition-all duration-150", editMode === 'adjust' && "hover:ring-4 hover:ring-primary cursor-pointer hover:z-20", editMode === 'move-image' && "cursor-move hover:z-30", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px]")} style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }} onClick={(e) => { if (editMode === 'adjust') { e.stopPropagation(); setAdjustingImageId(img.id); } }}>
-                                  <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
-                                    <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / img.crop.width) * 100}%`, height: `${(100 / img.crop.height) * 100}%`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} />
-                                    {editMode === 'move-image' && draggedImageId !== img.id && <div className="absolute inset-0 bg-primary/0 hover:bg-primary/10 border-2 border-transparent group-hover/img:border-primary/40 flex items-center justify-center"><Pencil className="h-6 w-6 text-white opacity-0 group-hover/img:opacity-100 transition-opacity" /></div>}
-                                  </div>
-                                </div>
+                                <Popover key={img.id} open={menuImageId === img.id} onOpenChange={(open) => !open && setMenuImageId(null)}>
+                                  <PopoverTrigger asChild>
+                                    <div 
+                                      className={cn("absolute overflow-hidden group/img select-none transition-all duration-150", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] z-50")} 
+                                      style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
+                                      onPointerDown={(e) => handlePointerDown(e, img.id)}
+                                      onPointerUp={(e) => handlePointerUp(e, img.id)}
+                                    >
+                                      <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
+                                        <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / img.crop.width) * 100}%`, height: `${(100 / img.crop.height) * 100}%`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} />
+                                        
+                                        {/* Retroalimentación Visual Pulsación Larga */}
+                                        {longPressActive === img.id && (
+                                          <div className="absolute inset-0 bg-primary/20 flex items-center justify-center z-50 pointer-events-none">
+                                            <div className="w-10 h-10 relative">
+                                               <svg className="w-full h-full -rotate-90">
+                                                 <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="4" fill="transparent" className="text-white/20" />
+                                                 <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="4" fill="transparent" strokeDasharray="100.5" strokeDashoffset={100.5 - (100.5 * longPressProgress) / 100} className="text-primary" />
+                                               </svg>
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </PopoverTrigger>
+                                  <PopoverContent className="w-44 p-1.5 flex flex-col gap-1 rounded-2xl shadow-2xl border-2 z-[200]">
+                                    <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => { setAdjustingImageId(img.id); setMenuImageId(null); }}>
+                                      <Crop className="h-4 w-4 text-primary"/> Recortar
+                                    </Button>
+                                    <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => setMenuImageId(null)}>
+                                      <Maximize className="h-4 w-4 text-indigo-500"/> Ajustar Tamaño
+                                    </Button>
+                                    <Separator className="my-1" />
+                                    <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl" onClick={() => { removeImage(img.id); setMenuImageId(null); }}>
+                                      <Trash2 className="h-4 w-4"/> Eliminar
+                                    </Button>
+                                  </PopoverContent>
+                                </Popover>
                               );
                             })}
                           </div>}
-                        {activeSection === section.id && editMode === 'none' && !showConfig && <div className="absolute bottom-3 right-3 flex gap-2 z-40"><Button size="icon" className="h-10 w-10 rounded-full shadow-2xl bg-primary active:scale-90" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }}><Plus className="h-5 w-5" /></Button><input type="file" id={`upload-${section.id}`} multiple accept="image/*" className="hidden" onChange={(e) => handleAddImages(e, section.id)} /></div>}
-                        {editMode === 'move-section' && !showConfig && idx < sectionsLayout.length - 1 && <div className="absolute bottom-0 left-0 w-full h-12 translate-y-1/2 flex items-center justify-center cursor-ns-resize z-[100] group/splitter touch-none" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}><div className={cn("w-[70px] h-3 bg-primary/40 rounded-full group-hover/splitter:bg-primary transition-all flex items-center justify-center shadow-2xl border-2 border-white", isDraggingSplitter === idx && "bg-primary w-full h-1")}><div className="w-1.5 h-1.5 bg-white rounded-full mx-1.5" /><div className="w-1.5 h-1.5 bg-white rounded-full mx-1.5" /><div className="w-1.5 h-1.5 bg-white rounded-full mx-1.5" /></div></div>}
+                        {activeSection === section.id && !draggedImageId && !showConfig && <div className="absolute bottom-3 right-3 flex gap-2 z-40"><Button size="icon" className="h-10 w-10 rounded-full shadow-2xl bg-primary active:scale-90" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }}><Plus className="h-5 w-5" /></Button><input type="file" id={`upload-${section.id}`} multiple accept="image/*" className="hidden" onChange={(e) => handleAddImages(e, section.id)} /></div>}
+                        
+                        {/* Manejador de Altura Sección Persistente */}
+                        {!showConfig && idx < sectionsLayout.length - 1 && (
+                          <div className="absolute bottom-[-12px] left-1/2 -translate-x-1/2 w-32 h-6 flex items-center justify-center cursor-ns-resize z-50 group/splitter touch-none" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}>
+                            <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/splitter:bg-primary/60 transition-all shadow-sm flex items-center justify-center gap-1", isDraggingSplitter === idx && "bg-primary w-24 h-2 shadow-lg")}>
+                               <div className="w-1 h-1 bg-white/40 rounded-full" />
+                               <div className="w-1 h-1 bg-white/40 rounded-full" />
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
