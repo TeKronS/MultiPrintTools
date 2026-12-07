@@ -175,7 +175,6 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   const sectionAR = physW / physH;
   let numRows = 1;
   
-  // Decidir número de filas progresivamente
   if (imgs.length >= 2) {
     if (sectionAR < 0.6) numRows = Math.min(imgs.length, 3);
     else if (sectionAR < 1.1) numRows = Math.min(imgs.length, 2);
@@ -209,8 +208,6 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
     const totalImgsW = sumAR * rowH;
     const totalGapW = physW - totalImgsW;
-    
-    // Space-evenly horizontal
     const gap = totalGapW / (indices.length + 1);
     
     let currentX = gap;
@@ -324,7 +321,6 @@ function CropEditorContent({
         <div className="flex items-center gap-2">
           <Crop className="h-4 w-4"/> 
           <DialogTitle className="text-xs font-black uppercase tracking-tighter">Recorte Proporcional</DialogTitle>
-          <DialogDescription className="sr-only">Ajusta el encuadre</DialogDescription>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8 text-white hover:bg-white/20 rounded-full" onClick={onCancel}>
           <X className="h-4 w-4" />
@@ -449,6 +445,7 @@ export default function CollageEditor() {
   const [longPressProgress, setLongPressProgress] = useState(0);
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const longPressStartPos = useRef<{x: number, y: number} | null>(null);
+  const wasLongPress = useRef(false);
 
   useEffect(() => {
     setMounted(true);
@@ -576,7 +573,6 @@ export default function CollageEditor() {
           sectionImages.push({ ...draggedImg, sectionId: targetSectionId });
         }
         
-        // Re-mapear el campo order
         sectionImages.forEach((img, i) => img.order = i);
         
         const finalImages = [
@@ -657,11 +653,9 @@ export default function CollageEditor() {
       if (targetSec) {
         if (targetSec.id !== activeSection) setActiveSection(targetSec.id);
         
-        // Detectar índice de inserción dentro de la sección
         const layoutData = sectionLayoutsData[targetSec.id] || [];
-        const sectionImgs = images.filter(img => img.sectionId === targetSec.id).sort((a,b) => a.order - b.order);
         
-        let bestIdx = sectionImgs.length;
+        let bestIdx = layoutData.length;
         let minDist = Infinity;
         
         layoutData.forEach((cell, idx) => {
@@ -700,6 +694,7 @@ export default function CollageEditor() {
   const handlePointerDown = (e: React.PointerEvent, id: string) => {
     if (draggedImageId) return;
 
+    wasLongPress.current = false;
     longPressStartPos.current = { x: e.clientX, y: e.clientY };
     setLongPressActive(id);
     setLongPressProgress(0);
@@ -716,6 +711,7 @@ export default function CollageEditor() {
       if (progress >= 100) {
         if (longPressTimer.current) clearInterval(longPressTimer.current);
         longPressTimer.current = null;
+        wasLongPress.current = true;
         handleImageDragStart(id);
         setLongPressActive(null);
         setLongPressProgress(0);
@@ -727,14 +723,6 @@ export default function CollageEditor() {
     if (longPressTimer.current) {
       clearInterval(longPressTimer.current);
       longPressTimer.current = null;
-      
-      if (longPressActive === id && longPressProgress < 95) {
-        const dx = Math.abs(e.clientX - longPressStartPos.current!.x);
-        const dy = Math.abs(e.clientY - longPressStartPos.current!.y);
-        if (dx < 10 && dy < 10) {
-          setMenuImageId(id);
-        }
-      }
     }
     setLongPressActive(null);
     setLongPressProgress(0);
@@ -1039,8 +1027,6 @@ export default function CollageEditor() {
                           <div className="w-full h-full relative overflow-hidden">
                             {sImgs.map((img, i) => {
                               const cell = layoutData[i]; if (!cell) return null;
-                              
-                              // Indicador de inserción visual
                               const isInsertionPoint = isHovered && insertionIndex === i;
 
                               return (
@@ -1051,7 +1037,7 @@ export default function CollageEditor() {
                                       style={{ left: `${cell.x - 1}%`, top: `${cell.y}%`, width: '2%', height: `${cell.h}%` }}
                                     />
                                   )}
-                                  <Popover open={menuImageId === img.id} onOpenChange={(open) => !open && setMenuImageId(null)}>
+                                  <Popover open={menuImageId === img.id} onOpenChange={(open) => setMenuImageId(open ? img.id : null)}>
                                     <PopoverTrigger asChild>
                                       <div 
                                         className={cn(
@@ -1062,6 +1048,12 @@ export default function CollageEditor() {
                                         style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
                                         onPointerDown={(e) => handlePointerDown(e, img.id)}
                                         onPointerUp={(e) => handlePointerUp(e, img.id)}
+                                        onClick={(e) => {
+                                          if (wasLongPress.current) {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                          }
+                                        }}
                                       >
                                         <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
                                           <img src={img.previewUrl || img.url} alt="" className="absolute max-w-none pointer-events-none" style={{ width: `${(100 / img.crop.width) * 100}%`, height: `${(100 / img.crop.height) * 100}%`, left: `-${(img.crop.x / img.crop.width) * 100}%`, top: `-${(img.crop.y / img.crop.height) * 100}%` }} />
@@ -1151,7 +1143,6 @@ export default function CollageEditor() {
           <DialogHeader className="space-y-1 shrink-0">
             <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1 border border-primary/20"><LayoutGrid className="h-5 w-5 text-primary" /></div>
             <DialogTitle className="text-lg md:text-xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
-            <DialogDescription className="sr-only">Configuración</DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto py-2 space-y-4">
             <div className="space-y-2">
@@ -1198,3 +1189,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
