@@ -141,6 +141,7 @@ const GRADIENTS = [
 ];
 
 const MIN_SIZE = 70; 
+const LONG_PRESS_DURATION = 1200;
 
 const generateThumbnail = (file: File): Promise<string> => {
   return new Promise((resolve) => {
@@ -175,8 +176,8 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   const sectionAR = physW / physH;
   let numRows = 1;
   if (imgs.length >= 2) {
-    if (sectionAR < 0.6) numRows = Math.min(imgs.length, 3);
-    else if (sectionAR < 1.2) numRows = Math.ceil(imgs.length / 2);
+    if (sectionAR < 0.8) numRows = Math.min(imgs.length, 3);
+    else if (sectionAR < 1.4) numRows = Math.ceil(imgs.length / 2);
     else numRows = Math.ceil(imgs.length / 3);
   }
   numRows = Math.max(1, Math.min(numRows, 3, imgs.length));
@@ -206,7 +207,9 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
     const rowH = rowHeights[rowIndex] * scale;
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
     const totalImgsW = sumAR * rowH;
-    const totalGapW = physW - totalImgsW;
+    const totalGapW = physW - totalImgsW - (indices.length - 1) * spacing;
+    
+    // Reparto space-evenly: espacio lateral y entre fotos es igual
     const gap = totalGapW / (indices.length + 1);
     
     let currentX = gap;
@@ -218,7 +221,7 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
         w: (imgW / physW) * 100,
         h: (rowH / physH) * 100
       };
-      currentX += imgW + gap;
+      currentX += imgW + gap + spacing;
     });
     currentY += rowH + spacing;
   });
@@ -573,25 +576,34 @@ export default function CollageEditor() {
     setIsDraggingSplitter(null); 
     setIsDraggingHeaderColSplitter(null);
     setIsDraggingHeaderHeightSplitter(false); 
-    setDraggedImageId(null);
-    setEditMode('none');
+    
+    if (draggedImageId) {
+      // Al soltar tras arrastre, buscar sección destino
+      handleImageDrop(activeSection);
+    }
+    
     setLongPressActive(null);
     if (longPressTimer.current) clearInterval(longPressTimer.current);
-  }, []);
+  }, [draggedImageId, activeSection]);
 
   const handleGlobalMove = useCallback((clientX: number, clientY: number) => {
+    // Si estamos en medio de una pulsación larga y nos movemos más de 10px, cancelamos
     if (longPressActive && longPressStartPos.current) {
       const dx = Math.abs(clientX - longPressStartPos.current.x);
       const dy = Math.abs(clientY - longPressStartPos.current.y);
       if (dx > 10 || dy > 10) {
         setLongPressActive(null);
-        if (longPressTimer.current) clearInterval(longPressTimer.current);
+        if (longPressTimer.current) {
+          clearInterval(longPressTimer.current);
+          longPressTimer.current = null;
+        }
       }
     }
 
     if (!previewRef.current) return;
     const rect = previewRef.current.getBoundingClientRect();
 
+    // Lógica de cambio de altura (secciones)
     if (isDraggingHeaderHeightSplitter) { 
       setHeaderHeight(Math.max(5, Math.min(40, ((clientY - rect.top) / rect.height) * 100))); 
       return; 
@@ -614,7 +626,20 @@ export default function CollageEditor() {
       newCols[isDraggingHeaderColSplitter + 1] = { ...col2, weight: totalW - newW1 }; setHeaderColumns(newCols); 
       return;
     }
-  }, [longPressActive, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns]);
+
+    // Lógica de resaltado de sección durante ARRASTRE
+    if (draggedImageId) {
+      const yPercent = ((clientY - rect.top) / rect.height) * 100;
+      const targetSec = sectionsLayout.find(s => {
+        const sTop = s.top;
+        const sBottom = s.top + s.height;
+        return yPercent >= sTop && yPercent <= sBottom;
+      });
+      if (targetSec && targetSec.id !== activeSection) {
+        setActiveSection(targetSec.id);
+      }
+    }
+  }, [longPressActive, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns, draggedImageId, activeSection]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent | TouchEvent) => {
@@ -635,34 +660,48 @@ export default function CollageEditor() {
   }, [handleGlobalMove, handleGlobalMouseUp]);
 
   const handlePointerDown = (e: React.PointerEvent, id: string) => {
+    // Solo actuamos si no hay un arrastre ya activo
+    if (draggedImageId) return;
+
+    // Reiniciar estados de toque
     setMenuImageId(null);
     longPressStartPos.current = { x: e.clientX, y: e.clientY };
     setLongPressActive(id);
     setLongPressProgress(0);
     
     const startTime = Date.now();
-    const duration = 1500; 
+    const duration = LONG_PRESS_DURATION; 
     
-    const interval = setInterval(() => {
+    if (longPressTimer.current) clearInterval(longPressTimer.current);
+
+    longPressTimer.current = setInterval(() => {
       const elapsed = Date.now() - startTime;
       const progress = Math.min(100, (elapsed / duration) * 100);
       setLongPressProgress(progress);
       
       if (progress >= 100) {
-        clearInterval(interval);
+        if (longPressTimer.current) clearInterval(longPressTimer.current);
+        longPressTimer.current = null;
         handleImageDragStart(id);
         setLongPressActive(null);
+        setLongPressProgress(0);
       }
-    }, 50);
-    
-    longPressTimer.current = interval;
+    }, 40);
   };
 
   const handlePointerUp = (e: React.PointerEvent, id: string) => {
+    // Si soltamos antes de completar la pulsación larga, abrimos el menú
     if (longPressTimer.current) {
       clearInterval(longPressTimer.current);
-      if (longPressActive === id && longPressProgress < 90) {
-        setMenuImageId(id);
+      longPressTimer.current = null;
+      
+      if (longPressActive === id && longPressProgress < 95) {
+        // Solo abrir si no hubo mucho movimiento
+        const dx = Math.abs(e.clientX - longPressStartPos.current!.x);
+        const dy = Math.abs(e.clientY - longPressStartPos.current!.y);
+        if (dx < 10 && dy < 10) {
+          setMenuImageId(id);
+        }
       }
     }
     setLongPressActive(null);
@@ -939,13 +978,27 @@ export default function CollageEditor() {
                       </div>
                     </div>
                   )}
-                  {sectionsLayout.map((section, idx) => {
+                  {sectionsLayout.map((section) => {
                     const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const layoutData = sectionLayoutsData[section.id] || [];
+                    const isHovered = draggedImageId && activeSection === section.id;
+                    
                     return (
-                      <div key={section.id} className={cn("absolute transition-all duration-150 cursor-pointer group", draggedImageId && "hover:bg-primary/5")} style={{ top: `${section.top}%`, height: `${section.height}%`, left: `${outerPadding/4.5}%`, width: `${100 - (outerPadding*2)/4.5}%` }} onDragOver={(e) => e.preventDefault()} onDrop={() => handleImageDrop(section.id)} onClick={() => setActiveSection(section.id)}>
-                        {draggedImageId && activeSection === section.id && (
-                          <div className="absolute inset-0 bg-primary/10 border-4 border-dashed border-primary/40 rounded-2xl animate-pulse flex items-center justify-center pointer-events-none">
+                      <div 
+                        key={section.id} 
+                        className={cn(
+                          "absolute transition-all duration-150 group", 
+                          draggedImageId && "hover:bg-primary/5"
+                        )} 
+                        style={{ 
+                          top: `${section.top}%`, 
+                          height: `${section.height}%`, 
+                          left: `${outerPadding/4.5}%`, 
+                          width: `${100 - (outerPadding*2)/4.5}%` 
+                        }} 
+                      >
+                        {isHovered && (
+                          <div className="absolute inset-0 bg-primary/10 border-4 border-dashed border-primary/40 rounded-2xl animate-pulse flex items-center justify-center pointer-events-none z-[45]">
                             <Plus className="h-8 w-8 text-primary/40" />
                           </div>
                         )}
@@ -958,7 +1011,11 @@ export default function CollageEditor() {
                                 <Popover key={img.id} open={menuImageId === img.id} onOpenChange={(open) => !open && setMenuImageId(null)}>
                                   <PopoverTrigger asChild>
                                     <div 
-                                      className={cn("absolute overflow-hidden group/img select-none transition-all duration-150", draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] z-50")} 
+                                      className={cn(
+                                        "absolute overflow-hidden group/img select-none transition-all duration-150", 
+                                        draggedImageId === img.id && "opacity-40 scale-95 grayscale blur-[1px] z-50",
+                                        "cursor-pointer"
+                                      )} 
                                       style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
                                       onPointerDown={(e) => handlePointerDown(e, img.id)}
                                       onPointerUp={(e) => handlePointerUp(e, img.id)}
@@ -995,11 +1052,28 @@ export default function CollageEditor() {
                               );
                             })}
                           </div>}
-                        {activeSection === section.id && !draggedImageId && !showConfig && <div className="absolute bottom-3 right-3 flex gap-2 z-40"><Button size="icon" className="h-10 w-10 rounded-full shadow-2xl bg-primary active:scale-90" onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }}><Plus className="h-5 w-5" /></Button><input type="file" id={`upload-${section.id}`} multiple accept="image/*" className="hidden" onChange={(e) => handleAddImages(e, section.id)} /></div>}
                         
-                        {!showConfig && idx < sectionsLayout.length - 1 && (
-                          <div className="absolute bottom-[-12px] left-1/2 -translate-x-1/2 w-32 h-6 flex items-center justify-center cursor-ns-resize z-50 group/splitter touch-none" onMouseDown={(e) => { e.preventDefault(); setIsDraggingSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}>
-                            <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/splitter:bg-primary/60 transition-all shadow-sm flex items-center justify-center gap-1", isDraggingSplitter === idx && "bg-primary w-24 h-2 shadow-lg")}>
+                        {/* Botón de añadir solo visible si no estamos arrastrando */}
+                        {!draggedImageId && !showConfig && (
+                          <div className="absolute bottom-3 right-3 flex gap-2 z-40 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button 
+                              size="icon" 
+                              className="h-10 w-10 rounded-full shadow-2xl bg-primary active:scale-90" 
+                              onClick={(e) => { e.stopPropagation(); document.getElementById(`upload-${section.id}`)?.click(); }}
+                            >
+                              <Plus className="h-5 w-5" />
+                            </Button>
+                            <input type="file" id={`upload-${section.id}`} multiple accept="image/*" className="hidden" onChange={(e) => handleAddImages(e, section.id)} />
+                          </div>
+                        )}
+                        
+                        {!showConfig && (
+                          <div 
+                            className="absolute bottom-[-12px] left-1/2 -translate-x-1/2 w-32 h-6 flex items-center justify-center cursor-ns-resize z-[48] group/splitter touch-none" 
+                            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingSplitter(sectionsLayout.indexOf(section)); }} 
+                            onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(sectionsLayout.indexOf(section)); }}
+                          >
+                            <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/splitter:bg-primary/60 transition-all shadow-sm flex items-center justify-center gap-1", isDraggingSplitter === sectionsLayout.indexOf(section) && "bg-primary w-24 h-2 shadow-lg")}>
                                <div className="w-1 h-1 bg-white/40 rounded-full" />
                                <div className="w-1 h-1 bg-white/40 rounded-full" />
                             </div>
@@ -1080,3 +1154,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
