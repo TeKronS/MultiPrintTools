@@ -92,7 +92,6 @@ import { ThemeToggle } from "./ThemeToggle";
 import logo from "@/app/icono.png";
 import { cn } from "@/lib/utils";
 
-type EditMode = 'none' | 'adjust' | 'move-image' | 'move-section';
 type BgMode = 'cover' | 'contain' | 'repeat';
 
 interface CollageImage {
@@ -176,10 +175,15 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   let numRows = 1;
   
   if (imgs.length >= 2) {
-    if (sectionAR < 0.6) numRows = Math.min(imgs.length, 3);
-    else if (sectionAR < 1.1) numRows = Math.min(imgs.length, 2);
-    else if (imgs.length >= 6) numRows = 3;
-    else if (imgs.length >= 4) numRows = 2;
+    if (sectionAR < 0.8) {
+      numRows = Math.min(imgs.length, imgs.length >= 4 ? 2 : 1);
+      if (imgs.length >= 6) numRows = 3;
+    } else if (sectionAR < 1.4) {
+      numRows = imgs.length >= 3 ? 2 : 1;
+      if (imgs.length >= 6) numRows = 3;
+    } else {
+      numRows = imgs.length >= 5 ? 2 : 1;
+    }
   }
 
   const rows: number[][] = [];
@@ -414,7 +418,6 @@ export default function CollageEditor() {
   const [aspectRatio, setAspectRatio] = useState(ASPECT_RATIOS[0]);
   const [hasHeader, setHasHeader] = useState(false);
   const [numSections, setNumSections] = useState(1);
-  const [editMode, setEditMode] = useState<EditMode>('none');
   
   const [headerHeight, setHeaderHeight] = useState(12);
   const [headerColumns, setHeaderColumns] = useState<HeaderColumn[]>([]);
@@ -555,7 +558,6 @@ export default function CollageEditor() {
 
   const handleImageDragStart = (id: string) => { 
     setDraggedImageId(id); 
-    setEditMode('move-image'); 
   };
 
   const handleImageDrop = (targetSectionId: number, targetIdx: number | null) => {
@@ -584,7 +586,6 @@ export default function CollageEditor() {
       });
       setDraggedImageId(null);
       setInsertionIndex(null);
-      setEditMode('none');
     }
   };
 
@@ -927,38 +928,6 @@ export default function CollageEditor() {
     </div>
   );
 
-  const renderModeToolbar = () => (
-    <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-md border-t-2 border-border p-3 px-6 flex items-center justify-between z-[100] shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.15)]">
-      <div className="flex-1 flex justify-center gap-2 md:gap-8">
-        <Button variant={editMode === 'adjust' ? 'default' : 'ghost'} className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent" onClick={() => setEditMode(editMode === 'adjust' ? 'none' : 'adjust')}>
-          <Crop className="h-5 w-5" /><span className="text-[8px] font-black uppercase tracking-tighter">RECORTE</span>
-        </Button>
-        <Button variant={editMode === 'move-image' ? 'default' : 'ghost'} className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent" onClick={() => setEditMode(editMode === 'move-image' ? 'none' : 'move-image')}>
-          <Pencil className="h-5 w-5" /><span className="text-[8px] font-black uppercase tracking-tighter">AJUSTAR</span>
-        </Button>
-        <Button variant={editMode === 'move-section' ? 'default' : 'ghost'} className="flex-col h-14 w-20 md:w-32 gap-1 rounded-2xl transition-all shadow-xl active:scale-95 border-2 border-transparent" onClick={() => setEditMode(editMode === 'move-section' ? 'none' : 'move-section')}>
-          <Layers className="h-5 w-5" /><span className="text-[8px] font-black uppercase tracking-tighter">ORDEN</span>
-        </Button>
-      </div>
-      <div className="flex gap-2">
-        <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-          <Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-card active:scale-95" onClick={() => setIsMenuOpen(!isMenuOpen)}><Settings2 className="h-6 w-6" /></Button>
-          <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200]">
-            <SheetHeader className="p-4 bg-primary/5 border-b shrink-0 flex flex-col gap-3">
-              <SheetTitle className="sr-only">Ajustes</SheetTitle>
-              <SheetDescription className="sr-only">Personalización</SheetDescription>
-               <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
-                 {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="flex items-center gap-2"><Download className="h-4 w-4" /><span>{t.exportJpg}</span></div>}
-               </Button>
-            </SheetHeader>
-            <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
-            <div className="p-6 border-t bg-muted/50 flex justify-end"><Button size="icon" className="h-14 w-14 rounded-full bg-slate-800 text-white hover:bg-slate-900 shadow-2xl border-4 border-card" onClick={() => setIsMenuOpen(false)}><Settings2 className="h-6 w-6" /></Button></div>
-          </SheetContent>
-        </Sheet>
-      </div>
-    </div>
-  );
-
   if (!mounted) return null;
   const currentAdjustingImage = images.find(img => img.id === adjustingImageId);
 
@@ -975,8 +944,8 @@ export default function CollageEditor() {
           </Button>
         </div>
       </header>
-      <main className="flex-1 flex overflow-hidden relative pb-20">
-        <div className="flex-1 overflow-y-auto bg-muted/30">
+      <main className="flex-1 flex overflow-hidden relative">
+        <div className="flex-1 overflow-y-auto bg-muted/30 relative">
           <div className="min-h-full flex flex-col items-center justify-center py-10 relative">
             <div ref={previewRef} className="relative bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.45)] rounded-sm overflow-hidden border border-border shrink-0" style={{ width: 'min(90vw, 450px)', aspectRatio: `${aspectRatio.ratio}`, background: bgImageUrl ? 'none' : (activeGradient !== 'none' ? activeGradient : bgColor) }}>
               {bgImageUrl && <div className="absolute inset-0 z-0 pointer-events-none" style={{ backgroundImage: `url(${bgImageUrl})`, backgroundSize: bgImageMode === 'repeat' ? 'auto' : bgImageMode, backgroundRepeat: bgImageMode === 'repeat' ? 'repeat' : 'no-repeat', backgroundPosition: 'center' }} />}
@@ -988,7 +957,8 @@ export default function CollageEditor() {
                         <div key={col.id} className={cn("h-full flex items-center px-4 relative group/col", isDraggingHeaderColSplitter === idx && "bg-primary/10", col.align === 'center' ? 'justify-center text-center' : col.align === 'right' ? 'justify-end text-right' : 'justify-start text-left')} style={{ width: `${col.weight}%` }}>
                           {col.type === 'text' ? <span className={cn("text-[11px] font-black uppercase tracking-widest leading-none", (bgColor === '#000000' || activeGradient.includes('#232526')) ? 'text-white' : 'text-foreground')}>{col.content}</span> :
                             col.content ? <img src={col.content} className="max-h-[70%] w-auto object-contain" alt="H" draggable={false} /> : <div className="w-full h-full flex items-center justify-center opacity-20 border-2 border-dashed border-primary/40 rounded-xl shadow-inner"><ImageIcon className="h-5 w-5" /></div>}
-                          {idx < headerColumns.length - 1 && editMode === 'move-section' && (
+                          
+                          {idx < headerColumns.length - 1 && (
                             <div className="absolute top-0 right-0 w-8 h-full translate-x-1/2 cursor-ew-resize z-40 flex items-center justify-center group/colsplit touch-none" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }} onTouchStart={(e) => { e.stopPropagation(); setIsDraggingHeaderColSplitter(idx); }}><div className={cn("w-1.5 h-1/2 bg-primary/30 group-hover/colsplit:bg-primary rounded-full shadow-lg", isDraggingHeaderColSplitter === idx && "bg-primary h-full")} /></div>
                           )}
                         </div>
@@ -1121,6 +1091,31 @@ export default function CollageEditor() {
                 </div>
               </div>
             </div>
+            
+            {/* Mobile/Desktop Settings FAB */}
+            {!showConfig && (
+              <div className="fixed bottom-6 right-6 z-[100] lg:hidden">
+                <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+                  <Button 
+                    size="icon" 
+                    className="h-14 w-14 rounded-full shadow-2xl bg-slate-800 text-white hover:bg-slate-900 border-4 border-card active:scale-95"
+                    onClick={() => setIsMenuOpen(true)}
+                  >
+                    <Settings2 className="h-6 w-6" />
+                  </Button>
+                  <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200]">
+                    <SheetHeader className="p-4 bg-primary/5 border-b shrink-0">
+                      <SheetTitle className="sr-only">Ajustes</SheetTitle>
+                      <SheetDescription className="sr-only">Personalización</SheetDescription>
+                      <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+                         {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="flex items-center gap-2"><Download className="h-4 w-4" /><span>{t.exportJpg}</span></div>}
+                       </Button>
+                    </SheetHeader>
+                    <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
+                  </SheetContent>
+                </Sheet>
+              </div>
+            )}
           </div>
         </div>
         <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-2xl z-20">
@@ -1131,7 +1126,6 @@ export default function CollageEditor() {
             </Button>
           </div>
         </aside>
-        {!showConfig && !adjustingImageId && renderModeToolbar()}
       </main>
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
         <DialogContent className="max-w-2xl w-[95vw] h-[90vh] md:h-[85vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl flex flex-col bg-background [&>button]:hidden">
@@ -1158,7 +1152,9 @@ export default function CollageEditor() {
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
                 <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-                  <SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
                 </Select>
               </div>
@@ -1189,4 +1185,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
