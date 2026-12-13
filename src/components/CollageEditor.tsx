@@ -869,7 +869,7 @@ export default function CollageEditor() {
       <div className="space-y-4">
         <div className="flex items-center gap-2"><GripVertical className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.sections}</h2></div>
         <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-          <SelectTrigger className="h-11 font-bold rounded-xl bg-card border-2 shadow-md border-primary focus:ring-primary">
+          <SelectTrigger className="h-11 font-black rounded-xl bg-card border-2 shadow-md border-primary focus:ring-primary">
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="z-[1001] max-h-[300px] overflow-y-auto">
