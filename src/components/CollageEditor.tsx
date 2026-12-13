@@ -1113,7 +1113,7 @@ export default function CollageEditor() {
                   </Button>
                   <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200]">
                     <SheetHeader className="p-4 bg-primary/5 border-b shrink-0">
-                      <SheetTitle className="sr-only">Ajustes del Collage</SheetTitle>
+                      <SheetTitle className="text-xs font-black uppercase tracking-widest text-primary">Ajustes del Collage</SheetTitle>
                       <SheetDescription className="sr-only">Personalización de diseño del collage</SheetDescription>
                       <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
                          {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="flex items-center gap-2"><Download className="h-4 w-4" /><span>{t.exportJpg}</span></div>}
@@ -1210,4 +1210,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
