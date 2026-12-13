@@ -28,8 +28,6 @@ import {
   LayoutGrid,
   Info,
   AlertTriangle,
-  Pencil,
-  Layers,
   RotateCcw,
   Frame,
   Image as BgImageIcon,
@@ -56,7 +54,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter
 } from "@/components/ui/dialog";
 import { 
@@ -170,51 +167,48 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   if (imgs.length === 0) return [];
   const results: CellLayout[] = new Array(imgs.length);
   const effectiveARs = imgs.map(img => (img.aspectRatio * (img.crop.width / 100)) / (img.crop.height / 100));
-  
+
+  const totalImgs = imgs.length;
   const sectionAR = physW / physH;
-  let numRows = 1;
   
-  if (imgs.length >= 2) {
-    if (sectionAR < 0.8) {
-      numRows = Math.min(imgs.length, imgs.length >= 4 ? 2 : 1);
-      if (imgs.length >= 6) numRows = 3;
-    } else if (sectionAR < 1.4) {
-      numRows = imgs.length >= 3 ? 2 : 1;
-      if (imgs.length >= 6) numRows = 3;
-    } else {
-      numRows = imgs.length >= 5 ? 2 : 1;
-    }
+  let numRows = 1;
+  if (totalImgs >= 2) {
+    if (sectionAR < 0.7) numRows = totalImgs >= 4 ? 3 : 2;
+    else if (sectionAR < 1.3) numRows = totalImgs >= 3 ? 2 : 1;
+    else numRows = totalImgs >= 6 ? 2 : 1;
   }
+  numRows = Math.min(numRows, totalImgs);
 
   const rows: number[][] = [];
-  const itemsPerRow = Math.ceil(imgs.length / numRows);
+  const itemsPerRow = Math.ceil(totalImgs / numRows);
   for (let i = 0; i < numRows; i++) {
     const start = i * itemsPerRow;
-    const end = Math.min(start + itemsPerRow, imgs.length);
+    const end = Math.min(start + itemsPerRow, totalImgs);
     if (start < end) rows.push(Array.from({ length: end - start }, (_, k) => start + k));
   }
 
   const rowHeights = rows.map(indices => {
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
-    const usableW = physW - (indices.length - 1) * spacing;
+    const usableW = physW - (indices.length + 1) * spacing;
     return Math.max(MIN_SIZE, usableW / sumAR);
   });
 
-  const totalBlockH = rowHeights.reduce((s, h) => s + h, 0) + (rows.length - 1) * spacing;
+  const totalMosaicH = rowHeights.reduce((s, h) => s + h, 0) + (rows.length + 1) * spacing;
   let scale = 1;
-  if (totalBlockH > physH) scale = physH / totalBlockH;
+  if (totalMosaicH > physH) scale = physH / totalMosaicH;
 
-  const finalBlockH = totalBlockH * scale;
-  let currentY = (physH - finalBlockH) / 2;
+  const finalMosaicH = totalMosaicH * scale;
+  let currentY = (physH - finalMosaicH) / 2 + (spacing * scale);
 
   rows.forEach((indices, rowIndex) => {
     const rowH = rowHeights[rowIndex] * scale;
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
+    
     const totalImgsW = sumAR * rowH;
     const totalGapW = physW - totalImgsW;
-    const gap = totalGapW / (indices.length + 1);
+    const horizontalGap = totalGapW / (indices.length + 1);
     
-    let currentX = gap;
+    let currentX = horizontalGap;
     indices.forEach(idx => {
       const imgW = effectiveARs[idx] * rowH;
       results[idx] = {
@@ -223,9 +217,9 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
         w: (imgW / physW) * 100,
         h: (rowH / physH) * 100
       };
-      currentX += imgW + gap;
+      currentX += imgW + horizontalGap;
     });
-    currentY += rowH + spacing;
+    currentY += rowH + (spacing * scale);
   });
 
   return results;
@@ -324,7 +318,7 @@ function CropEditorContent({
       <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-12">
         <div className="flex items-center gap-2">
           <Crop className="h-4 w-4"/> 
-          <DialogTitle className="text-xs font-black uppercase tracking-tighter">Recorte Proporcional</DialogTitle>
+          <span className="text-xs font-black uppercase tracking-tighter">Recorte Proporcional</span>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8 text-white hover:bg-white/20 rounded-full" onClick={onCancel}>
           <X className="h-4 w-4" />
@@ -522,14 +516,13 @@ export default function CollageEditor() {
   }, []);
 
   const sectionsLayout = useMemo(() => {
-    const canvasW = 450;
     const canvasH = 450 / aspectRatio.ratio;
-    const headerH_px = hasHeader ? (headerHeight / 100) * canvasH : 0;
-    const totalGapH_px = (numSections - 1) * spacing;
-    const availableH_px = canvasH - (outerPadding * 2) - headerH_px - totalGapH_px;
+    const hHeight_px = hasHeader ? (headerHeight / 100) * canvasH : 0;
+    const totalGapH_px = (numSections + 1) * spacing;
+    const availableH_px = canvasH - (outerPadding * 2) - hHeight_px - totalGapH_px;
     
     const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
-    let currentY_px = outerPadding + headerH_px;
+    let currentY_px = outerPadding + hHeight_px + spacing;
     
     return Array.from({ length: numSections }).map((_, i) => {
       const h_px = (sectionSplits[i] / totalShares) * availableH_px;
@@ -576,13 +569,10 @@ export default function CollageEditor() {
         }
         
         sectionImages.forEach((img, i) => img.order = i);
-        
-        const finalImages = [
+        return [
           ...otherImages.filter(img => img.sectionId !== targetSectionId),
           ...sectionImages
         ];
-        
-        return finalImages;
       });
       setDraggedImageId(null);
       setInsertionIndex(null);
@@ -653,26 +643,19 @@ export default function CollageEditor() {
 
       if (targetSec) {
         if (targetSec.id !== activeSection) setActiveSection(targetSec.id);
-        
         const layoutData = sectionLayoutsData[targetSec.id] || [];
-        
         let bestIdx = layoutData.length;
         let minDist = Infinity;
-        
         layoutData.forEach((cell, idx) => {
           const cellCenterX = cell.x + cell.w / 2;
           const cellCenterY = cell.y + cell.h / 2;
           const dist = Math.sqrt(Math.pow(xPercent - cellCenterX, 2) + Math.pow((yPercent - targetSec.top) * (100 / targetSec.height) - cellCenterY, 2));
-          if (dist < minDist) {
-            minDist = dist;
-            bestIdx = idx;
-          }
+          if (dist < minDist) { minDist = dist; bestIdx = idx; }
         });
-        
         setInsertionIndex(bestIdx);
       }
     }
-  }, [longPressActive, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns, draggedImageId, activeSection, images, sectionLayoutsData]);
+  }, [longPressActive, isDraggingHeaderHeightSplitter, isDraggingSplitter, isDraggingHeaderColSplitter, sectionsLayout, sectionSplits, headerColumns, draggedImageId, activeSection, sectionLayoutsData]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent | TouchEvent) => {
@@ -694,21 +677,16 @@ export default function CollageEditor() {
 
   const handlePointerDown = (e: React.PointerEvent, id: string) => {
     if (draggedImageId) return;
-
     wasLongPress.current = false;
     longPressStartPos.current = { x: e.clientX, y: e.clientY };
     setLongPressActive(id);
     setLongPressProgress(0);
-    
     const startTime = Date.now();
-    
     if (longPressTimer.current) clearInterval(longPressTimer.current);
-
     longPressTimer.current = setInterval(() => {
       const elapsed = Date.now() - startTime;
       const progress = Math.min(100, (elapsed / LONG_PRESS_DURATION) * 100);
       setLongPressProgress(progress);
-      
       if (progress >= 100) {
         if (longPressTimer.current) clearInterval(longPressTimer.current);
         longPressTimer.current = null;
@@ -720,11 +698,8 @@ export default function CollageEditor() {
     }, 30);
   };
 
-  const handlePointerUp = (e: React.PointerEvent, id: string) => {
-    if (longPressTimer.current) {
-      clearInterval(longPressTimer.current);
-      longPressTimer.current = null;
-    }
+  const handlePointerUp = () => {
+    if (longPressTimer.current) { clearInterval(longPressTimer.current); longPressTimer.current = null; }
     setLongPressActive(null);
     setLongPressProgress(0);
   };
@@ -757,9 +732,10 @@ export default function CollageEditor() {
       } else { ctx.fillStyle = bgColor; ctx.fillRect(0, 0, baseW, baseH); }
 
       const outerPad = outerPadding * exportScale;
+      const spacing_px = spacing * exportScale;
       const usableW = baseW - (outerPad * 2); 
       const hHeight_px = hasHeader ? (headerHeight / 100) * baseH : 0;
-      const totalSpacingH_px = (numSections - 1) * spacing * exportScale;
+      const totalSpacingH_px = (numSections + 1) * spacing_px;
       const usableH = baseH - (outerPad * 2) - hHeight_px - totalSpacingH_px;
 
       if (hasHeader) {
@@ -779,7 +755,7 @@ export default function CollageEditor() {
       }
 
       const totalShares = sectionSplits.slice(0, numSections).reduce((a, b) => a + b, 0);
-      let currentSecY = outerPad + hHeight_px;
+      let currentSecY = outerPad + hHeight_px + spacing_px;
 
       for (let i = 0; i < numSections; i++) {
         const sectionId = i + 1;
@@ -787,7 +763,7 @@ export default function CollageEditor() {
         const secH = (sectionSplits[i] / totalShares) * usableH;
         
         if (sImgs.length > 0) {
-          const layoutData = getMosaicLayout(sImgs, usableW, secH, spacing * exportScale);
+          const layoutData = getMosaicLayout(sImgs, usableW, secH, spacing_px);
           for (let j = 0; j < sImgs.length; j++) {
             const imgData = sImgs[j]; const cell = layoutData[j]; if (!cell) continue;
             const dX = outerPad + (cell.x / 100) * usableW; 
@@ -804,7 +780,7 @@ export default function CollageEditor() {
             ctx.restore();
           }
         }
-        currentSecY += secH + (spacing * exportScale);
+        currentSecY += secH + spacing_px;
       }
       const link = document.createElement('a'); link.download = `CollagePro_${Date.now()}.jpg`; link.href = canvas.toDataURL('image/jpeg', 0.95); link.click();
     } catch (e) { console.error(e); } finally { setIsExporting(false); }
@@ -821,16 +797,15 @@ export default function CollageEditor() {
         </div>
       </div>
       <Separator />
-      
       <div className="space-y-4">
-        <div className="flex items-center gap-2"><Frame className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ajustes de Mosaico</h2></div>
+        <div className="flex items-center gap-2"><Frame className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Diseño de Cuadrícula</h2></div>
         <div className="space-y-3">
           <div className="space-y-1">
-             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.outerPadding}</Label><span className="text-[10px] font-bold">{outerPadding}px</span></div>
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Borde del Collage</Label><span className="text-[10px] font-bold">{outerPadding}px</span></div>
              <Slider value={[outerPadding]} onValueChange={v => setOuterPadding(v[0])} min={0} max={60} step={1} />
           </div>
           <div className="space-y-1">
-             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">{t.spacing}</Label><span className="text-[10px] font-bold">{spacing}px</span></div>
+             <div className="flex justify-between items-center"><Label className="text-[9px] font-black uppercase text-muted-foreground">Separación entre fotos</Label><span className="text-[10px] font-bold">{spacing}px</span></div>
              <Slider value={[spacing]} onValueChange={v => setSpacing(v[0])} min={0} max={60} step={1} />
           </div>
           <div className="space-y-1">
@@ -839,7 +814,6 @@ export default function CollageEditor() {
           </div>
         </div>
       </div>
-      
       <Separator />
       <div className="space-y-4">
         <div className="flex items-center justify-between"><div className="flex items-center gap-2"><AlignLeft className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.header}</h2></div><Switch checked={hasHeader} onCheckedChange={setHasHeader} /></div>
@@ -976,10 +950,7 @@ export default function CollageEditor() {
                     return (
                       <div 
                         key={section.id} 
-                        className={cn(
-                          "absolute transition-all duration-150 group", 
-                          draggedImageId && "hover:bg-primary/5"
-                        )} 
+                        className={cn("absolute transition-all duration-150 group", draggedImageId && "hover:bg-primary/5")} 
                         style={{ 
                           top: `${section.top}%`, 
                           height: `${section.height}%`, 
@@ -1017,7 +988,7 @@ export default function CollageEditor() {
                                         )} 
                                         style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
                                         onPointerDown={(e) => handlePointerDown(e, img.id)}
-                                        onPointerUp={(e) => handlePointerUp(e, img.id)}
+                                        onPointerUp={handlePointerUp}
                                         onClick={(e) => {
                                           if (wasLongPress.current) {
                                             e.preventDefault();
@@ -1092,7 +1063,6 @@ export default function CollageEditor() {
               </div>
             </div>
             
-            {/* Mobile/Desktop Settings FAB */}
             {!showConfig && (
               <div className="fixed bottom-6 right-6 z-[100] lg:hidden">
                 <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -1133,14 +1103,14 @@ export default function CollageEditor() {
         </DialogContent>
       </Dialog>
       <Dialog open={showConfig} onOpenChange={setShowConfig}>
-        <DialogContent className="max-w-md w-[95vw] max-h-[90vh] rounded-[2rem] p-4 md:p-6 border-none shadow-2xl bg-background">
+        <DialogContent className="max-w-md w-[95vw] max-h-[90vh] rounded-[2rem] p-4 md:p-6 border-none shadow-2xl bg-background overflow-y-auto">
           <DialogHeader className="space-y-1 shrink-0">
             <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1 border border-primary/20"><LayoutGrid className="h-5 w-5 text-primary" /></div>
             <DialogTitle className="text-lg md:text-xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto py-2 space-y-4">
+          <div className="py-2 space-y-6">
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Formato</Label>
+              <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Formato del Collage</Label>
               <div className="grid grid-cols-3 gap-2">
                 {ASPECT_RATIOS.map(item => (
                   <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 md:h-16 flex-col gap-1 rounded-xl shadow-md border-2 p-1" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[7px] md:text-[8px] font-black uppercase leading-tight">{t[item.label as keyof typeof t]}</span></Button>
@@ -1148,19 +1118,31 @@ export default function CollageEditor() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label><div className="flex items-center gap-2 bg-muted/60 p-2 rounded-xl justify-between border border-border/50"><span className="text-[9px] font-black">{hasHeader ? 'SÍ' : 'NO'}</span><Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-75" /></div></div>
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Áreas</Label>
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label>
+                <div className="flex items-center gap-3 bg-muted/60 p-3 rounded-xl justify-between border border-border/50">
+                  <span className="text-xs font-bold uppercase">{hasHeader ? 'SÍ' : 'NO'}</span>
+                  <Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-90" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Nº Secciones</Label>
                 <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-                  <SelectTrigger className="h-9 font-black rounded-xl bg-muted/60 border">
+                  <SelectTrigger className="h-11 font-black rounded-xl bg-muted/60 border-2">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="z-[1002]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
+                  <SelectContent className="z-[1002] max-h-[300px]">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
+                      <SelectItem key={n} value={n.toString()} className="font-bold">
+                        {n} {n === 1 ? 'Sección' : 'Secciones'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               </div>
             </div>
           </div>
-          <DialogFooter className="shrink-0 pt-2">
+          <DialogFooter className="shrink-0 pt-4">
             <Button className="w-full h-12 md:h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg shadow-primary/20 text-xs md:text-sm uppercase tracking-widest gap-2 active:scale-95" onClick={startProject}>
               Comenzar Diseño <Check className="h-4 w-4 md:h-5 md:w-5" />
             </Button>
