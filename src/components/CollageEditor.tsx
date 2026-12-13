@@ -869,8 +869,16 @@ export default function CollageEditor() {
       <div className="space-y-4">
         <div className="flex items-center gap-2"><GripVertical className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.sections}</h2></div>
         <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-          <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md border-primary"><SelectValue /></SelectTrigger>
-          <SelectContent className="z-[1001]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/10">{n} Secciones</SelectItem>)}</SelectContent>
+          <SelectTrigger className="h-11 font-bold rounded-xl bg-card border-2 shadow-md border-primary focus:ring-primary">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="z-[1001] max-h-[300px] overflow-y-auto">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
+              <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/10 cursor-pointer">
+                {n} {n === 1 ? 'Sección' : 'Secciones'}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
       <Separator />
@@ -882,13 +890,21 @@ export default function CollageEditor() {
             {COLORS.map(c => <button key={c} className={cn("w-7 h-7 rounded-full border-2 border-border shadow-md transition-all hover:scale-110", (bgColor === c && !bgImageUrl && activeGradient === 'none') && "ring-2 ring-primary ring-offset-2 border-primary")} style={{ backgroundColor: c }} onClick={() => { setBgColor(c); setActiveGradient('none'); setBgImageUrl(null); }} />)}
           </div>
           <Select value={activeGradient} onValueChange={(v) => { setActiveGradient(v); setBgImageUrl(null); }}>
-            <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md border-primary"><SelectValue placeholder="Degradados" /></SelectTrigger>
-            <SelectContent className="z-[1001]">{GRADIENTS.map(g => <SelectItem key={g.name} value={g.value} className="font-bold focus:bg-primary/10">{g.name}</SelectItem>)}</SelectContent>
+            <SelectTrigger className="h-11 font-bold rounded-xl bg-card border-2 shadow-md border-primary focus:ring-primary">
+              <SelectValue placeholder="Degradados" />
+            </SelectTrigger>
+            <SelectContent className="z-[1001] max-h-[300px] overflow-y-auto">
+              {GRADIENTS.map(g => (
+                <SelectItem key={g.name} value={g.value} className="font-bold focus:bg-primary/10 cursor-pointer">
+                  {g.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
         <div className="space-y-3 pt-2">
           <Label className="text-[8px] font-black uppercase text-muted-foreground">Imagen de Fondo</Label>
-          {bgImageUrl ? <div className="space-y-2"><div className="relative aspect-video rounded-xl border-2 overflow-hidden shadow-inner bg-muted"><img src={bgImageUrl} className="w-full h-full object-contain" alt="BG" /><button onClick={() => setBgImageUrl(null)} className="absolute top-1 right-1 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg"><X className="h-3 w-3" /></button></div><Select value={bgImageMode} onValueChange={(v: any) => setBgImageMode(v)}><SelectTrigger className="h-9 text-[10px] font-black rounded-xl border-2 border-primary"><SelectValue /></SelectTrigger><SelectContent className="z-[1001]"><SelectItem value="cover" className="text-[10px] font-bold focus:bg-primary/10">Cubrir Fondo</SelectItem><SelectItem value="contain" className="text-[10px] font-bold focus:bg-primary/10">Ajustar Imagen</SelectItem><SelectItem value="repeat" className="text-[10px] font-bold focus:bg-primary/10">Patrón Mosaico</SelectItem></SelectContent></Select></div> :
+          {bgImageUrl ? <div className="space-y-2"><div className="relative aspect-video rounded-xl border-2 border-primary overflow-hidden shadow-inner bg-muted"><img src={bgImageUrl} className="w-full h-full object-contain" alt="BG" /><button onClick={() => setBgImageUrl(null)} className="absolute top-1 right-1 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg"><X className="h-3 w-3" /></button></div><Select value={bgImageMode} onValueChange={(v: any) => setBgImageMode(v)}><SelectTrigger className="h-10 text-[10px] font-black rounded-xl border-2 border-primary focus:ring-primary"><SelectValue /></SelectTrigger><SelectContent className="z-[1001]"><SelectItem value="cover" className="text-[10px] font-bold focus:bg-primary/10 cursor-pointer">Cubrir Fondo</SelectItem><SelectItem value="contain" className="text-[10px] font-bold focus:bg-primary/10 cursor-pointer">Ajustar Imagen</SelectItem><SelectItem value="repeat" className="text-[10px] font-bold focus:bg-primary/10 cursor-pointer">Patrón Mosaico</SelectItem></SelectContent></Select></div> :
             <Button variant="outline" className="w-full h-10 text-[9px] font-black border-dashed border-2 rounded-xl gap-2 hover:bg-primary/5 hover:border-primary/40 transition-all" onClick={() => document.getElementById('bg-img-upload')?.click()}><BgImageIcon className="h-3.5 w-3.5" /> Subir Imagen de Fondo</Button>}
           <input type="file" id="bg-img-upload" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setBgImageUrl(URL.createObjectURL(file)); }} />
         </div>
@@ -1155,12 +1171,12 @@ export default function CollageEditor() {
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Nº Secciones</Label>
                 <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-                  <SelectTrigger className="h-11 font-black rounded-xl bg-muted/60 border-2 border-primary">
+                  <SelectTrigger className="h-11 font-black rounded-xl bg-muted/60 border-2 border-primary focus:ring-primary">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="z-[1002] max-h-[300px]">
+                  <SelectContent className="z-[1002] max-h-[300px] overflow-y-auto">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
-                      <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/10">
+                      <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/10 cursor-pointer">
                         {n} {n === 1 ? 'Sección' : 'Secciones'}
                       </SelectItem>
                     ))}
