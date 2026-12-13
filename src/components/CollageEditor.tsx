@@ -54,7 +54,8 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter
+  DialogFooter,
+  DialogDescription
 } from "@/components/ui/dialog";
 import { 
   AlertDialog,
@@ -71,11 +72,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { 
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -173,7 +170,7 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   
   let numRows = 1;
   if (totalImgs >= 2) {
-    if (sectionAR < 0.7) numRows = totalImgs >= 4 ? 3 : 2;
+    if (sectionAR < 0.8) numRows = totalImgs >= 4 ? 3 : 2;
     else if (sectionAR < 1.3) numRows = totalImgs >= 3 ? 2 : 1;
     else numRows = totalImgs >= 6 ? 2 : 1;
   }
@@ -671,7 +668,7 @@ export default function CollageEditor() {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', handleGlobalMouseUp);
       window.removeEventListener('touchmove', onMove);
-      window.removeEventListener('touchend', handleGlobalMouseUp);
+      window.removeEventListener('touchend', handleGlobalUp);
     };
   }, [handleGlobalMove, handleGlobalMouseUp]);
 
@@ -978,7 +975,9 @@ export default function CollageEditor() {
                                       style={{ left: `${cell.x - 1}%`, top: `${cell.y}%`, width: '2%', height: `${cell.h}%` }}
                                     />
                                   )}
-                                  <Popover open={menuImageId === img.id} onOpenChange={(open) => setMenuImageId(open ? img.id : null)}>
+                                  <Popover open={menuImageId === img.id} onOpenChange={(open) => {
+                                    if (!open) setMenuImageId(null);
+                                  }}>
                                     <PopoverTrigger asChild>
                                       <div 
                                         className={cn(
@@ -993,7 +992,9 @@ export default function CollageEditor() {
                                           if (wasLongPress.current) {
                                             e.preventDefault();
                                             e.stopPropagation();
+                                            return;
                                           }
+                                          setMenuImageId(img.id);
                                         }}
                                       >
                                         <div className="w-full h-full relative overflow-hidden bg-muted/20 shadow-inner" style={{ borderRadius: `${borderRadius}px` }}>
@@ -1076,7 +1077,7 @@ export default function CollageEditor() {
                   <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200]">
                     <SheetHeader className="p-4 bg-primary/5 border-b shrink-0">
                       <SheetTitle className="sr-only">Ajustes</SheetTitle>
-                      <SheetDescription className="sr-only">Personalización</SheetDescription>
+                      <SheetDescription className="sr-only">Personalización de diseño del collage</SheetDescription>
                       <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
                          {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="flex items-center gap-2"><Download className="h-4 w-4" /><span>{t.exportJpg}</span></div>}
                        </Button>
@@ -1099,6 +1100,10 @@ export default function CollageEditor() {
       </main>
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
         <DialogContent className="max-w-2xl w-[95vw] h-[90vh] md:h-[85vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl flex flex-col bg-background [&>button]:hidden">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Editor de Recorte</DialogTitle>
+            <DialogDescription>Ajusta el área visible de la fotografía seleccionada</DialogDescription>
+          </DialogHeader>
           {currentAdjustingImage && <CropEditorContent img={currentAdjustingImage} onApply={(newCrop) => { updateImageCrop(currentAdjustingImage.id, newCrop); setAdjustingImageId(null); }} onCancel={() => setAdjustingImageId(null)} onDelete={() => { removeImage(currentAdjustingImage.id); setAdjustingImageId(null); }} />}
         </DialogContent>
       </Dialog>
@@ -1107,6 +1112,7 @@ export default function CollageEditor() {
           <DialogHeader className="space-y-1 shrink-0">
             <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-1 border border-primary/20"><LayoutGrid className="h-5 w-5 text-primary" /></div>
             <DialogTitle className="text-lg md:text-xl font-black text-center uppercase tracking-tighter">Mosaico Profesional</DialogTitle>
+            <DialogDescription className="text-center text-[10px] font-bold text-muted-foreground uppercase">Configura la estructura inicial de tu diseño</DialogDescription>
           </DialogHeader>
           <div className="py-2 space-y-6">
             <div className="space-y-2">
