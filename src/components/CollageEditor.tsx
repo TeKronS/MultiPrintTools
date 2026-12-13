@@ -168,15 +168,15 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   const totalImgs = imgs.length;
   const sectionAR = physW / physH;
   
-  // Determinación progresiva de filas
+  // Determinación progresiva de filas para evitar escaleras y aprovechar altura
   let numRows = 1;
-  if (totalImgs >= 3) {
-    if (sectionAR < 0.8) {
+  if (totalImgs > 2) {
+    if (sectionAR < 0.75) {
       numRows = totalImgs >= 5 ? 3 : 2;
-    } else if (sectionAR < 1.4) {
+    } else if (sectionAR < 1.3) {
       numRows = totalImgs >= 4 ? 2 : 1;
     } else {
-      numRows = totalImgs >= 6 ? 2 : 1;
+      numRows = totalImgs >= 7 ? 2 : 1;
     }
   }
   numRows = Math.min(numRows, totalImgs);
@@ -616,20 +616,31 @@ export default function CollageEditor() {
     }
     if (isDraggingSplitter !== null) {
       const mouseYPercent = ((clientY - rect.top) / rect.height) * 100;
-      const s1 = sectionsLayout[isDraggingSplitter]; const s2 = sectionsLayout[isDraggingSplitter + 1];
-      const relativeY = Math.max(0.1, Math.min(0.9, (mouseYPercent - s1.top) / (s1.height + s2.height)));
-      const totalShares = sectionSplits[isDraggingSplitter] + sectionSplits[isDraggingSplitter + 1];
-      const newSplits = [...sectionSplits]; newSplits[isDraggingSplitter] = totalShares * relativeY;
-      newSplits[isDraggingSplitter + 1] = totalShares * (1 - relativeY); setSectionSplits(newSplits); 
+      const s1 = sectionsLayout[isDraggingSplitter]; 
+      const s2 = sectionsLayout[isDraggingSplitter + 1];
+      if (s1 && s2) {
+        const relativeY = Math.max(0.1, Math.min(0.9, (mouseYPercent - s1.top) / (s1.height + s2.height)));
+        const totalShares = sectionSplits[isDraggingSplitter] + sectionSplits[isDraggingSplitter + 1];
+        const newSplits = [...sectionSplits]; 
+        newSplits[isDraggingSplitter] = totalShares * relativeY;
+        newSplits[isDraggingSplitter + 1] = totalShares * (1 - relativeY); 
+        setSectionSplits(newSplits); 
+      }
       return;
     }
     if (isDraggingHeaderColSplitter !== null) {
       const mouseXPercent = ((clientX - rect.left) / rect.width) * 100;
       let cum = 0; for (let i = 0; i < isDraggingHeaderColSplitter; i++) cum += headerColumns[i].weight;
-      const col1 = headerColumns[isDraggingHeaderColSplitter]; const col2 = headerColumns[isDraggingHeaderColSplitter + 1];
-      const totalW = col1.weight + col2.weight; const newW1 = Math.max(5, Math.min(totalW - 5, mouseXPercent - cum));
-      const newCols = [...headerColumns]; newCols[isDraggingHeaderColSplitter] = { ...col1, weight: newW1 };
-      newCols[isDraggingHeaderColSplitter + 1] = { ...col2, weight: totalW - newW1 }; setHeaderColumns(newCols); 
+      const col1 = headerColumns[isDraggingHeaderColSplitter]; 
+      const col2 = headerColumns[isDraggingHeaderColSplitter + 1];
+      if (col1 && col2) {
+        const totalW = col1.weight + col2.weight; 
+        const newW1 = Math.max(5, Math.min(totalW - 5, mouseXPercent - cum));
+        const newCols = [...headerColumns]; 
+        newCols[isDraggingHeaderColSplitter] = { ...col1, weight: newW1 };
+        newCols[isDraggingHeaderColSplitter + 1] = { ...col2, weight: totalW - newW1 }; 
+        setHeaderColumns(newCols); 
+      }
       return;
     }
 
@@ -944,7 +955,7 @@ export default function CollageEditor() {
                       </div>
                     </div>
                   )}
-                  {sectionsLayout.map((section) => {
+                  {sectionsLayout.map((section, idx) => {
                     const sImgs = images.filter(img => img.sectionId === section.id).sort((a,b) => a.order - b.order);
                     const layoutData = sectionLayoutsData[section.id] || [];
                     const isHovered = draggedImageId && activeSection === section.id;
@@ -1049,14 +1060,14 @@ export default function CollageEditor() {
                           </div>
                         )}
                         
-                        {!showConfig && (
+                        {idx < sectionsLayout.length - 1 && !showConfig && (
                           <div 
                             className="absolute bottom-[-12px] left-1/2 -translate-x-1/2 w-32 h-6 flex items-center justify-center cursor-ns-resize z-[48] group/splitter touch-none" 
                             style={{ touchAction: 'none' }}
-                            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingSplitter(sectionsLayout.indexOf(section)); }} 
-                            onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(sectionsLayout.indexOf(section)); }}
+                            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingSplitter(idx); }} 
+                            onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}
                           >
-                            <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/splitter:bg-primary/60 transition-all shadow-sm flex items-center justify-center gap-1", isDraggingSplitter === sectionsLayout.indexOf(section) && "bg-primary w-24 h-2 shadow-lg")}>
+                            <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/splitter:bg-primary/60 transition-all shadow-sm flex items-center justify-center gap-1", isDraggingSplitter === idx && "bg-primary w-24 h-2 shadow-lg")}>
                                <div className="w-1 h-1 bg-white/40 rounded-full" />
                                <div className="w-1 h-1 bg-white/40 rounded-full" />
                             </div>
@@ -1081,7 +1092,7 @@ export default function CollageEditor() {
                   </Button>
                   <SheetContent side="right" className="w-[85%] sm:w-[400px] p-0 bg-background overflow-hidden flex flex-col z-[200]">
                     <SheetHeader className="p-4 bg-primary/5 border-b shrink-0">
-                      <SheetTitle className="sr-only">Ajustes</SheetTitle>
+                      <SheetTitle className="sr-only">Ajustes del Collage</SheetTitle>
                       <SheetDescription className="sr-only">Personalización de diseño del collage</SheetDescription>
                       <Button className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-black rounded-xl shadow-lg transition-all active:scale-95 text-xs uppercase tracking-widest gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
                          {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="flex items-center gap-2"><Download className="h-4 w-4" /><span>{t.exportJpg}</span></div>}
@@ -1178,3 +1189,4 @@ export default function CollageEditor() {
     </div>
   );
 }
+
