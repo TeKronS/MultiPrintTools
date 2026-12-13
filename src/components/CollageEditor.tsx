@@ -278,7 +278,7 @@ function CropEditorContent({
     });
   }, [isDragging, dragType, startPos, startCrop]);
 
-  const handleGlobalUp = useCallback(() => {
+  const handleLocalGlobalUp = useCallback(() => {
     setIsDragging(false);
     setDragType(null);
   }, []);
@@ -291,17 +291,17 @@ function CropEditorContent({
         handleGlobalMove(x, y);
       };
       window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', handleGlobalUp);
+      window.addEventListener('mouseup', handleLocalGlobalUp);
       window.addEventListener('touchmove', onMove, { passive: false });
-      window.addEventListener('touchend', handleGlobalUp);
+      window.addEventListener('touchend', handleLocalGlobalUp);
       return () => {
         window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', handleGlobalUp);
+        window.removeEventListener('mouseup', handleLocalGlobalUp);
         window.removeEventListener('touchmove', onMove);
-        window.removeEventListener('touchend', handleGlobalUp);
+        window.removeEventListener('touchend', handleLocalGlobalUp);
       };
     }
-  }, [isDragging, handleGlobalMove, handleGlobalUp]);
+  }, [isDragging, handleGlobalMove, handleLocalGlobalUp]);
 
   const startDrag = (e: React.MouseEvent | React.TouchEvent, type: typeof dragType) => {
     e.preventDefault();
@@ -450,7 +450,7 @@ export default function CollageEditor() {
     const savedLang = localStorage.getItem('pref-lang') as Language;
     if (savedLang === 'en' || savedLang === 'es') setLang(savedLang);
     return () => {
-      images.forEach(img => URL.revokeObjectURL(img.url));
+      images.forEach(img => { if (img.url.startsWith('blob:')) URL.revokeObjectURL(img.url); });
     };
   }, []);
 
@@ -507,7 +507,7 @@ export default function CollageEditor() {
   const removeImage = (id: string) => {
     setImages(prev => {
       const img = prev.find(i => i.id === id);
-      if (img && img.url) URL.revokeObjectURL(img.url);
+      if (img && img.url.startsWith('blob:')) URL.revokeObjectURL(img.url);
       return prev.filter(i => i.id !== id);
     });
   };
@@ -590,7 +590,7 @@ export default function CollageEditor() {
     }
     
     setLongPressActive(null);
-    if (longPressTimer.current) clearInterval(longPressTimer.current);
+    if (longPressTimer.current) { clearInterval(longPressTimer.current); longPressTimer.current = null; }
   }, [draggedImageId, activeSection, insertionIndex]);
 
   const handleGlobalMove = useCallback((clientX: number, clientY: number) => {
@@ -1137,9 +1137,9 @@ export default function CollageEditor() {
       </main>
       <Dialog open={adjustingImageId !== null} onOpenChange={(open) => !open && setAdjustingImageId(null)}>
         <DialogContent className="max-w-2xl w-[95vw] h-[90vh] md:h-[85vh] rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl flex flex-col bg-background [&>button]:hidden">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Editor de Recorte</DialogTitle>
-            <DialogDescription>Ajusta el área visible de la fotografía seleccionada</DialogDescription>
+          <DialogHeader className="p-4 bg-primary text-white shrink-0">
+            <DialogTitle className="text-sm font-black uppercase tracking-widest">Editor de Recorte</DialogTitle>
+            <DialogDescription className="sr-only">Ajusta el área visible de la fotografía seleccionada</DialogDescription>
           </DialogHeader>
           {currentAdjustingImage && <CropEditorContent img={currentAdjustingImage} onApply={(newCrop) => { updateImageCrop(currentAdjustingImage.id, newCrop); setAdjustingImageId(null); }} onCancel={() => setAdjustingImageId(null)} onDelete={() => { removeImage(currentAdjustingImage.id); setAdjustingImageId(null); }} />}
         </DialogContent>
@@ -1176,7 +1176,7 @@ export default function CollageEditor() {
                   </SelectTrigger>
                   <SelectContent className="z-[1002] max-h-[300px] overflow-y-auto">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
-                      <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/10 cursor-pointer">
+                      <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/20 cursor-pointer">
                         {n} {n === 1 ? 'Sección' : 'Secciones'}
                       </SelectItem>
                     ))}
