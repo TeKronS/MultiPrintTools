@@ -168,11 +168,16 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   const totalImgs = imgs.length;
   const sectionAR = physW / physH;
   
+  // Determinación progresiva de filas
   let numRows = 1;
-  if (totalImgs >= 2) {
-    if (sectionAR < 0.8) numRows = totalImgs >= 4 ? 3 : 2;
-    else if (sectionAR < 1.3) numRows = totalImgs >= 3 ? 2 : 1;
-    else numRows = totalImgs >= 6 ? 2 : 1;
+  if (totalImgs >= 3) {
+    if (sectionAR < 0.8) {
+      numRows = totalImgs >= 5 ? 3 : 2;
+    } else if (sectionAR < 1.4) {
+      numRows = totalImgs >= 4 ? 2 : 1;
+    } else {
+      numRows = totalImgs >= 6 ? 2 : 1;
+    }
   }
   numRows = Math.min(numRows, totalImgs);
 
@@ -186,11 +191,11 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
 
   const rowHeights = rows.map(indices => {
     const sumAR = indices.reduce((sum, idx) => sum + effectiveARs[idx], 0);
-    const usableW = physW - (indices.length + 1) * spacing;
+    const usableW = physW - (spacing * (indices.length + 1));
     return Math.max(MIN_SIZE, usableW / sumAR);
   });
 
-  const totalMosaicH = rowHeights.reduce((s, h) => s + h, 0) + (rows.length + 1) * spacing;
+  const totalMosaicH = rowHeights.reduce((s, h) => s + h, 0) + (spacing * (rows.length + 1));
   let scale = 1;
   if (totalMosaicH > physH) scale = physH / totalMosaicH;
 
@@ -668,7 +673,7 @@ export default function CollageEditor() {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', handleGlobalMouseUp);
       window.removeEventListener('touchmove', onMove);
-      window.removeEventListener('touchend', handleGlobalUp);
+      window.removeEventListener('touchend', handleGlobalMouseUp);
     };
   }, [handleGlobalMove, handleGlobalMouseUp]);
 
