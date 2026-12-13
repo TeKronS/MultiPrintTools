@@ -125,7 +125,7 @@ const COLORS = [
 ];
 
 const GRADIENTS = [
-  { name: 'None', value: 'none' },
+  { name: 'Ninguno', value: 'none' },
   { name: 'Sunrise', value: 'linear-gradient(to bottom, #ff9a9e 0%, #fecfef 100%)' },
   { name: 'Ocean', value: 'linear-gradient(to top, #30cfd0 0%, #330867 100%)' },
   { name: 'Forest', value: 'linear-gradient(to right, #11998e, #38ef7d)' },
@@ -168,12 +168,11 @@ function getMosaicLayout(imgs: CollageImage[], physW: number, physH: number, spa
   const totalImgs = imgs.length;
   const sectionAR = physW / physH;
   
-  // Determinación progresiva de filas para evitar escaleras y aprovechar altura
   let numRows = 1;
   if (totalImgs > 2) {
-    if (sectionAR < 0.75) {
+    if (sectionAR < 0.8) {
       numRows = totalImgs >= 5 ? 3 : 2;
-    } else if (sectionAR < 1.3) {
+    } else if (sectionAR < 1.4) {
       numRows = totalImgs >= 4 ? 2 : 1;
     } else {
       numRows = totalImgs >= 7 ? 2 : 1;
@@ -316,7 +315,7 @@ function CropEditorContent({
   };
 
   return (
-    <>
+    <div className="flex flex-col h-full bg-background">
       <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-12">
         <div className="flex items-center gap-2">
           <Crop className="h-4 w-4"/> 
@@ -398,7 +397,7 @@ function CropEditorContent({
             Aplicar Ajustes <Check className="h-4 w-4"/>
          </Button>
       </DialogFooter>
-    </>
+    </div>
   );
 }
 
@@ -805,7 +804,7 @@ export default function CollageEditor() {
         <div className="flex items-center gap-2"><Square className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.format}</h2></div>
         <div className="grid grid-cols-3 gap-2">
           {ASPECT_RATIOS.map(item => (
-            <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 flex-col gap-1 rounded-xl shadow-md border-2" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[8px] font-black uppercase">{t[item.label as keyof typeof t]}</span></Button>
+            <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className={cn("h-14 flex-col gap-1 rounded-xl shadow-md border-2", aspectRatio.id === item.id && "border-primary")} onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[8px] font-black uppercase">{t[item.label as keyof typeof t]}</span></Button>
           ))}
         </div>
       </div>
@@ -870,8 +869,8 @@ export default function CollageEditor() {
       <div className="space-y-4">
         <div className="flex items-center gap-2"><GripVertical className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.sections}</h2></div>
         <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-          <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md"><SelectValue /></SelectTrigger>
-          <SelectContent className="z-[1001]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold">{n} Secciones</SelectItem>)}</SelectContent>
+          <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md border-primary"><SelectValue /></SelectTrigger>
+          <SelectContent className="z-[1001]">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/10">{n} Secciones</SelectItem>)}</SelectContent>
         </Select>
       </div>
       <Separator />
@@ -879,18 +878,18 @@ export default function CollageEditor() {
         <div className="flex items-center gap-2"><Palette className="h-4 w-4 text-primary" /><h2 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{t.background}</h2></div>
         <div className="space-y-3">
           <Label className="text-[8px] font-black uppercase text-muted-foreground">Color o Degradado</Label>
-          <div className="flex flex-wrap gap-2">
-            {COLORS.map(c => <button key={c} className={cn("w-7 h-7 rounded-full border-2 border-border shadow-md transition-all", bgColor === c && !bgImageUrl && "ring-2 ring-primary")} style={{ backgroundColor: c }} onClick={() => { setBgColor(c); setActiveGradient('none'); setBgImageUrl(null); }} />)}
+          <div className="flex flex-wrap gap-2.5 justify-center">
+            {COLORS.map(c => <button key={c} className={cn("w-7 h-7 rounded-full border-2 border-border shadow-md transition-all hover:scale-110", (bgColor === c && !bgImageUrl && activeGradient === 'none') && "ring-2 ring-primary ring-offset-2 border-primary")} style={{ backgroundColor: c }} onClick={() => { setBgColor(c); setActiveGradient('none'); setBgImageUrl(null); }} />)}
           </div>
           <Select value={activeGradient} onValueChange={(v) => { setActiveGradient(v); setBgImageUrl(null); }}>
-            <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md"><SelectValue placeholder="Degradados" /></SelectTrigger>
-            <SelectContent className="z-[1001]">{GRADIENTS.map(g => <SelectItem key={g.name} value={g.value} className="font-bold">{g.name}</SelectItem>)}</SelectContent>
+            <SelectTrigger className="h-10 font-bold rounded-xl bg-card border-2 shadow-md border-primary"><SelectValue placeholder="Degradados" /></SelectTrigger>
+            <SelectContent className="z-[1001]">{GRADIENTS.map(g => <SelectItem key={g.name} value={g.value} className="font-bold focus:bg-primary/10">{g.name}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="space-y-3 pt-2">
           <Label className="text-[8px] font-black uppercase text-muted-foreground">Imagen de Fondo</Label>
-          {bgImageUrl ? <div className="space-y-2"><div className="relative aspect-video rounded-xl border-2 overflow-hidden shadow-inner bg-muted"><img src={bgImageUrl} className="w-full h-full object-contain" alt="BG" /><button onClick={() => setBgImageUrl(null)} className="absolute top-1 right-1 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg"><X className="h-3 w-3" /></button></div><Select value={bgImageMode} onValueChange={(v: any) => setBgImageMode(v)}><SelectTrigger className="h-8 text-[10px] font-black rounded-lg border-2"><SelectValue /></SelectTrigger><SelectContent className="z-[1001]"><SelectItem value="cover" className="text-[10px] font-bold">Cubrir Fondo</SelectItem><SelectItem value="contain" className="text-[10px] font-bold">Ajustar Imagen</SelectItem><SelectItem value="repeat" className="text-[10px] font-bold">Patrón Mosaico</SelectItem></SelectContent></Select></div> :
-            <Button variant="outline" className="w-full h-10 text-[9px] font-black border-dashed border-2 rounded-xl gap-2" onClick={() => document.getElementById('bg-img-upload')?.click()}><BgImageIcon className="h-3.5 w-3.5" /> Subir Imagen de Fondo</Button>}
+          {bgImageUrl ? <div className="space-y-2"><div className="relative aspect-video rounded-xl border-2 overflow-hidden shadow-inner bg-muted"><img src={bgImageUrl} className="w-full h-full object-contain" alt="BG" /><button onClick={() => setBgImageUrl(null)} className="absolute top-1 right-1 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg"><X className="h-3 w-3" /></button></div><Select value={bgImageMode} onValueChange={(v: any) => setBgImageMode(v)}><SelectTrigger className="h-9 text-[10px] font-black rounded-xl border-2 border-primary"><SelectValue /></SelectTrigger><SelectContent className="z-[1001]"><SelectItem value="cover" className="text-[10px] font-bold focus:bg-primary/10">Cubrir Fondo</SelectItem><SelectItem value="contain" className="text-[10px] font-bold focus:bg-primary/10">Ajustar Imagen</SelectItem><SelectItem value="repeat" className="text-[10px] font-bold focus:bg-primary/10">Patrón Mosaico</SelectItem></SelectContent></Select></div> :
+            <Button variant="outline" className="w-full h-10 text-[9px] font-black border-dashed border-2 rounded-xl gap-2 hover:bg-primary/5 hover:border-primary/40 transition-all" onClick={() => document.getElementById('bg-img-upload')?.click()}><BgImageIcon className="h-3.5 w-3.5" /> Subir Imagen de Fondo</Button>}
           <input type="file" id="bg-img-upload" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setBgImageUrl(URL.createObjectURL(file)); }} />
         </div>
       </div>
@@ -1030,14 +1029,14 @@ export default function CollageEditor() {
                                       </div>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-44 p-1.5 flex flex-col gap-1 rounded-2xl shadow-2xl border-2 z-[200]">
-                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => { setAdjustingImageId(img.id); setMenuImageId(null); }}>
+                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl focus:bg-primary/10" onClick={() => { setAdjustingImageId(img.id); setMenuImageId(null); }}>
                                         <Crop className="h-4 w-4 text-primary"/> Recortar
                                       </Button>
-                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl" onClick={() => setMenuImageId(null)}>
+                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 rounded-xl focus:bg-indigo-50" onClick={() => setMenuImageId(null)}>
                                         <Maximize className="h-4 w-4 text-indigo-500"/> Ajustar Tamaño
                                       </Button>
                                       <Separator className="my-1" />
-                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl" onClick={() => { removeImage(img.id); setMenuImageId(null); }}>
+                                      <Button variant="ghost" size="sm" className="justify-start font-black h-9 text-[10px] uppercase gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl focus:bg-destructive/5" onClick={() => { removeImage(img.id); setMenuImageId(null); }}>
                                         <Trash2 className="h-4 w-4"/> Eliminar
                                       </Button>
                                     </PopoverContent>
@@ -1064,8 +1063,14 @@ export default function CollageEditor() {
                           <div 
                             className="absolute bottom-[-12px] left-1/2 -translate-x-1/2 w-32 h-6 flex items-center justify-center cursor-ns-resize z-[48] group/splitter touch-none" 
                             style={{ touchAction: 'none' }}
-                            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingSplitter(idx); }} 
-                            onTouchStart={(e) => { e.stopPropagation(); setIsDraggingSplitter(idx); }}
+                            onMouseDown={(e) => {
+                              const s1 = sectionsLayout[idx]; const s2 = sectionsLayout[idx + 1];
+                              if (s1 && s2) { e.preventDefault(); e.stopPropagation(); setIsDraggingSplitter(idx); }
+                            }} 
+                            onTouchStart={(e) => {
+                              const s1 = sectionsLayout[idx]; const s2 = sectionsLayout[idx + 1];
+                              if (s1 && s2) { e.stopPropagation(); setIsDraggingSplitter(idx); }
+                            }}
                           >
                             <div className={cn("w-16 h-1.5 rounded-full bg-primary/20 group-hover/splitter:bg-primary/60 transition-all shadow-sm flex items-center justify-center gap-1", isDraggingSplitter === idx && "bg-primary w-24 h-2 shadow-lg")}>
                                <div className="w-1 h-1 bg-white/40 rounded-full" />
@@ -1108,7 +1113,7 @@ export default function CollageEditor() {
         <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col shrink-0 shadow-2xl z-20">
           <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
           <div className="p-6 border-t bg-muted/50">
-            <Button className="w-full h-14 bg-primary text-white font-black rounded-xl shadow-2xl gap-2" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
+            <Button className="w-full h-14 bg-primary text-white font-black rounded-xl shadow-2xl gap-2 active:scale-95 transition-all" onClick={handleExport} disabled={(images.length === 0 && !hasHeader) || isExporting}>
               {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <div className="flex items-center gap-2"><Download className="h-4 w-4" /><span>EXPORTAR JPG</span></div>}
             </Button>
           </div>
@@ -1135,7 +1140,7 @@ export default function CollageEditor() {
               <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Formato del Collage</Label>
               <div className="grid grid-cols-3 gap-2">
                 {ASPECT_RATIOS.map(item => (
-                  <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className="h-14 md:h-16 flex-col gap-1 rounded-xl shadow-md border-2 p-1" onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[7px] md:text-[8px] font-black uppercase leading-tight">{t[item.label as keyof typeof t]}</span></Button>
+                  <Button key={item.id} variant={aspectRatio.id === item.id ? 'default' : 'outline'} className={cn("h-14 md:h-16 flex-col gap-1 rounded-xl shadow-md border-2 p-1", aspectRatio.id === item.id && "border-primary")} onClick={() => setAspectRatio(item)}><item.icon className="h-4 w-4" /><span className="text-[7px] md:text-[8px] font-black uppercase leading-tight">{t[item.label as keyof typeof t]}</span></Button>
                 ))}
               </div>
             </div>
@@ -1143,19 +1148,19 @@ export default function CollageEditor() {
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">¿Cabecera?</Label>
                 <div className="flex items-center gap-3 bg-muted/60 p-3 rounded-xl justify-between border border-border/50">
-                  <span className="text-xs font-bold uppercase">{hasHeader ? 'SÍ' : 'NO'}</span>
+                  <span className="text-xs font-black uppercase">{hasHeader ? 'SÍ' : 'NO'}</span>
                   <Switch checked={hasHeader} onCheckedChange={setHasHeader} className="scale-90" />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Nº Secciones</Label>
                 <Select value={numSections.toString()} onValueChange={v => setNumSections(parseInt(v))}>
-                  <SelectTrigger className="h-11 font-black rounded-xl bg-muted/60 border-2">
+                  <SelectTrigger className="h-11 font-black rounded-xl bg-muted/60 border-2 border-primary">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="z-[1002] max-h-[300px]">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
-                      <SelectItem key={n} value={n.toString()} className="font-bold">
+                      <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/10">
                         {n} {n === 1 ? 'Sección' : 'Secciones'}
                       </SelectItem>
                     ))}
@@ -1189,4 +1194,3 @@ export default function CollageEditor() {
     </div>
   );
 }
-
