@@ -874,7 +874,7 @@ export default function CollageEditor() {
           </SelectTrigger>
           <SelectContent className="z-[1001] max-h-[300px] overflow-y-auto">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
-              <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/20 data-[highlighted]:bg-primary/20 cursor-pointer">
+              <SelectItem key={n} value={n.toString()} className="font-bold cursor-pointer">
                 {n} {n === 1 ? 'Sección' : 'Secciones'}
               </SelectItem>
             ))}
@@ -895,7 +895,7 @@ export default function CollageEditor() {
             </SelectTrigger>
             <SelectContent className="z-[1001] max-h-[300px] overflow-y-auto">
               {GRADIENTS.map(g => (
-                <SelectItem key={g.name} value={g.value} className="font-bold focus:bg-primary/20 data-[highlighted]:bg-primary/20 cursor-pointer">
+                <SelectItem key={g.name} value={g.value} className="font-bold cursor-pointer">
                   {g.name}
                 </SelectItem>
               ))}
@@ -904,7 +904,7 @@ export default function CollageEditor() {
         </div>
         <div className="space-y-3 pt-2">
           <Label className="text-[8px] font-black uppercase text-muted-foreground">Imagen de Fondo</Label>
-          {bgImageUrl ? <div className="space-y-2"><div className="relative aspect-video rounded-xl border-2 border-primary overflow-hidden shadow-inner bg-muted"><img src={bgImageUrl} className="w-full h-full object-contain" alt="BG" /><button onClick={() => setBgImageUrl(null)} className="absolute top-1 right-1 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg"><X className="h-3 w-3" /></button></div><Select value={bgImageMode} onValueChange={(v: any) => setBgImageMode(v)}><SelectTrigger className="h-10 text-[10px] font-black rounded-xl border-2 border-primary focus:ring-primary"><SelectValue /></SelectTrigger><SelectContent className="z-[1001]"><SelectItem value="cover" className="text-[10px] font-bold focus:bg-primary/20 data-[highlighted]:bg-primary/20 cursor-pointer">Cubrir Fondo</SelectItem><SelectItem value="contain" className="text-[10px] font-bold focus:bg-primary/20 data-[highlighted]:bg-primary/20 cursor-pointer">Ajustar Imagen</SelectItem><SelectItem value="repeat" className="text-[10px] font-bold focus:bg-primary/20 data-[highlighted]:bg-primary/20 cursor-pointer">Patrón Mosaico</SelectItem></SelectContent></Select></div> :
+          {bgImageUrl ? <div className="space-y-2"><div className="relative aspect-video rounded-xl border-2 border-primary overflow-hidden shadow-inner bg-muted"><img src={bgImageUrl} className="w-full h-full object-contain" alt="BG" /><button onClick={() => setBgImageUrl(null)} className="absolute top-1 right-1 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow-lg"><X className="h-3 w-3" /></button></div><Select value={bgImageMode} onValueChange={(v: any) => setBgImageMode(v)}><SelectTrigger className="h-10 text-[10px] font-black rounded-xl border-2 border-primary focus:ring-primary"><SelectValue /></SelectTrigger><SelectContent className="z-[1001]"><SelectItem value="cover" className="text-[10px] font-bold cursor-pointer">Cubrir Fondo</SelectItem><SelectItem value="contain" className="text-[10px] font-bold cursor-pointer">Ajustar Imagen</SelectItem><SelectItem value="repeat" className="text-[10px] font-bold cursor-pointer">Patrón Mosaico</SelectItem></SelectContent></Select></div> :
             <Button variant="outline" className="w-full h-10 text-[9px] font-black border-dashed border-2 rounded-xl gap-2 hover:bg-primary/5 hover:border-primary/40 transition-all" onClick={() => document.getElementById('bg-img-upload')?.click()}><BgImageIcon className="h-3.5 w-3.5" /> Subir Imagen de Fondo</Button>}
           <input type="file" id="bg-img-upload" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setBgImageUrl(URL.createObjectURL(file)); }} />
         </div>
@@ -1120,6 +1120,13 @@ export default function CollageEditor() {
                        </Button>
                     </SheetHeader>
                     <div className="flex-1 overflow-y-auto">{renderSidebarControls()}</div>
+                    
+                    {/* Boton de cierre manual para mayor facilidad táctil */}
+                    <div className="p-4 bg-muted/20 border-t shrink-0">
+                      <Button variant="outline" className="w-full h-12 rounded-xl font-black uppercase text-xs gap-2" onClick={() => setIsMenuOpen(false)}>
+                        <X className="h-4 w-4" /> Cerrar Ajustes
+                      </Button>
+                    </div>
                   </SheetContent>
                 </Sheet>
               </div>
@@ -1176,7 +1183,7 @@ export default function CollageEditor() {
                   </SelectTrigger>
                   <SelectContent className="z-[1002] max-h-[300px] overflow-y-auto">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
-                      <SelectItem key={n} value={n.toString()} className="font-bold focus:bg-primary/20 data-[highlighted]:bg-primary/20 cursor-pointer">
+                      <SelectItem key={n} value={n.toString()} className="font-bold cursor-pointer">
                         {n} {n === 1 ? 'Sección' : 'Secciones'}
                       </SelectItem>
                     ))}

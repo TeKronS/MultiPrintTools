@@ -161,6 +161,7 @@ export default function Home() {
           <h1 className="text-4xl md:text-6xl font-headline font-black tracking-tighter leading-[1] md:leading-[0.9] text-foreground">
             {lang === 'es' ? 'Dividir imagen para imprimir en ' : t.heroTitlePrefix}<span className="text-primary">{lang === 'es' ? 'múltiples hojas' : t.heroTitleSuffix}</span>
           </h1>
+          <h2 className="sr-only">Herramientas profesionales de reprografía y gestión de PDF</h2>
           <p className="text-lg md:text-xl text-muted-foreground font-medium leading-relaxed max-w-2xl mx-auto sm:mx-0">
             {lang === 'es' ? 'La suite profesional para automatizar la creación de posters gigantes, gigantografías y gestión de PDF con procesamiento 100% local.' : t.heroDesc}
           </p>
