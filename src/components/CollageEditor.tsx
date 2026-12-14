@@ -316,15 +316,15 @@ function CropEditorContent({
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <div className="px-4 py-2 bg-primary text-white flex items-center justify-between shrink-0 shadow-md h-12">
+      <DialogHeader className="px-4 py-2 bg-primary text-white flex flex-row items-center justify-between shrink-0 shadow-md h-12">
         <div className="flex items-center gap-2">
           <Crop className="h-4 w-4"/> 
-          <span className="text-xs font-black uppercase tracking-tighter">Recorte Proporcional</span>
+          <DialogTitle className="text-xs font-black uppercase tracking-tighter">Recorte Proporcional</DialogTitle>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8 text-white hover:bg-white/20 rounded-full" onClick={onCancel}>
           <X className="h-4 w-4" />
         </Button>
-      </div>
+      </DialogHeader>
       
       <div className="flex-1 p-0 flex flex-col gap-2 items-center justify-center min-h-0 overflow-hidden bg-muted/20">
         <div className="w-full flex-1 flex items-center justify-center relative min-h-0 p-4">

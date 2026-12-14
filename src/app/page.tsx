@@ -63,7 +63,7 @@ export default function Home() {
       icon: <Layout className="h-8 w-8 text-indigo-500" />,
       href: "/collage",
       status: "active",
-      badge: t.underConstruction
+      badge: "NUEVO"
     },
     {
       title: t.stickerSheetTitle,
